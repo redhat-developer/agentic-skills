@@ -61,7 +61,8 @@ $KCTL get ns <ns> -o jsonpath='phase={.status.phase}{"\n"}finalizers={.spec.fina
 ## 3. Pods that will not become ready
 
 `Pending` pods without a qualifying container waiting error are `Progressing`;
-inspect scheduling/storage constraints and FailedCreate quota events. A waiting
+inspect scheduling/storage constraints and FailedCreate quota events. Quota rejection
+can prevent Pod creation entirely; use the owning controller's event in that case. A waiting
 error with restartPolicy Always can instead produce Degraded (`health-degraded.md`).
 
 ```bash
@@ -70,13 +71,17 @@ $KCTL get pods -n <ns> -l <selector> \
 $KCTL get events -n <ns> --field-selector involvedObject.uid=<pod-or-replicaset-uid> --sort-by=.lastTimestamp | tail -25
 ```
 
-| What you find | Cause |
+| What you find | Cause and resolution choice |
 |---|---|
-| `PodScheduled=False`, reason `Unschedulable` | No node fits — resource requests, taints, node selector, affinity. The event message names which |
-| Pending with an unbound PVC | Check the PVC; `WaitForFirstConsumer` deliberately waits for scheduling; inspect the actual scheduling/storage constraint before calling it a deadlock |
-| Pending, `exceeded quota` event | ResourceQuota in the namespace |
-| Running, `ready=false`, no restarts | Readiness probe failing or still in `initialDelaySeconds` |
+| `PodScheduled=False`, reason `Unschedulable` | The event identifies requests, taints, selectors or affinity. Correct an unintended constraint in the owning manifest first; if requirements are valid, have the capacity owner provide suitable capacity. Do not reduce requests or broaden tolerations merely to fit; preserve workload needs and isolation. |
+| Pending with an unbound PVC | `WaitForFirstConsumer` deliberately waits for scheduling. Correct an evidenced claim/consumer configuration error; otherwise have the storage owner repair provisioning or capacity. Preserve topology constraints; a Pending claim alone does not justify replacing storage. |
+| `FailedCreate` with `exceeded quota` | Identify the exhausted quota key and requested amount. Correct unintended requests or replica counts in their owning configuration; if demand is valid, have the quota owner assess an increase and available capacity. Raising quota does not add node capacity. |
+| Running, `ready=false`, no restarts | If startup is observably progressing, wait. Otherwise correct the evidenced application fault or erroneous probe path/port in Git; do not weaken a valid readiness check to mark the workload ready. |
 | Running, `ready=false`, with restarts | Inspect previous logs using `health-degraded.md`; a Deployment can remain `Progressing` inside its deadline despite crashing child pods |
+
+Verify recovery at the blocked stage: Pod creation after quota repair, `PodScheduled=True`
+after placement repair, PVC binding and consumer startup after storage repair, then
+workload readiness. Reuse the existing events and observations for the proposed checks.
 
 For a Pod stuck initializing (`Init:...`), inspect `.status.initContainerStatuses`,
 not only `.status.containerStatuses`. Read the failing init container's waiting or

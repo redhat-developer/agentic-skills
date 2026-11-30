@@ -151,7 +151,12 @@ instances and give one evidence-backed causal chain per independent finding.
   does not establish its underlying cause. Continue independently observed faults even
   when aggregate status appears healthy; do not invent repairs for intentional pauses
   or other working-as-configured states.
-- Prioritize recommendations and explain their impact, dependencies and reversibility.
+- Rank applicable resolutions by the observed cause and prerequisites, then by impact
+  and reversibility. Put prerequisite repairs before retries; prefer the smallest
+  appropriate change to the authoritative input. Explain each option's impact,
+  dependencies and reversibility, why the first fits and when any alternative applies.
+  One recommendation or no change can be sufficient;
+  keep remedies for unverified causes conditional.
   Establish affected workloads and shared consumers from ownership/references; label
   inaccessible impact unverified. Operator input changes may restart components or
   affect other Applications. Do not invent outage durations. Pruning can delete data;

@@ -93,7 +93,10 @@ Evaluate application/namespace/cluster selectors, schedule, timezone and duratio
 A matching active deny window can block sync; when matching allow windows exist,
 being outside them can also block it. Manual-sync exceptions are separate; inspect
 `manualSync` and effective window evaluation rather than inferring all manual behavior
-from one window. Report intentional scheduling as working as configured.
+from one window. For intentional scheduling, recommend waiting for the permitted
+window. If the selector or schedule is wrong, propose the narrow correction in the
+AppProject's owning configuration; an urgent manual sync is an alternative only when
+policy permits it and separately authorized. Do not remove the window to clear status.
 
 For evidence that an operator-managed instance is not watching this Application,
 read `operator-apps-in-any-namespace.md`. The destination grant is a different layer.
@@ -128,11 +131,11 @@ revision, selective operation and pruning. Possible causes:
 
 - **Admission mutation or another writer.** Correlate the actual field change with
   webhook/controller evidence. A list of webhook names alone does not prove causation.
-  If another controller legitimately owns the field, consider narrowly scoped
-  Application `spec.ignoreDifferences`; instance-wide operator
-  `.spec.resourceIgnoreDifferences` has a wider impact. Confirm the installed schema.
-  Otherwise correct the conflicting desired input/controller configuration. Do not
-  hide an unexplained difference with a blanket ignore rule.
+  Prefer correcting the unintended writer's owning configuration. When external field
+  ownership is intentional, use narrowly scoped Application `spec.ignoreDifferences`;
+  consider operator `.spec.resourceIgnoreDifferences` only for an intentionally shared
+  rule, after confirming its schema and wider impact. Do not hide an unexplained
+  difference with a blanket ignore rule.
 - **Server-side apply.** Argo CD 3.4 uses `--server-side --force-conflicts`. Another
   entry in managedFields alone does not prove apply was rejected. Require the actual
   operation error, or evidence of a subsequent rewrite. Read only relevant manager/path
@@ -142,7 +145,7 @@ revision, selective operation and pruning. Possible causes:
   a field. That does not alone make the ignored field appear OutOfSync: identify any
   unignored difference before claiming it explains Application status flapping.
 - **Nondeterministic render.** Compare rendered output at the same inputs for generated
-  timestamps or random values. A `helm.sh/hook` annotation alone proves no randomness.
+  timestamps or random values. Fix the template or pin the intended value in its source.
 
 Project `spec.ignoreDifferences` and `spec.syncPolicy.syncOptions` together only when
 this branch needs them. See [3.4 sync options](https://argo-cd.readthedocs.io/en/release-3.4/user-guide/sync-options/).
@@ -161,7 +164,8 @@ Do not enable it or run a sync as diagnosis.
 
 ## 7. Report
 
-State the evidenced cause, whether it is a fault, and what remains unverified. Manual
-sync, closed windows and intentional retention can require no repair. A demonstrated
-competing writer needs its owning configuration corrected; another sync alone will
-not remove that cause. Keep independent health/operator findings in the final report.
+State the evidenced cause and selected correction, or explain why manual sync, closed
+windows or intentional retention require no repair. For a drift correction, verify the
+relevant desired/live fields and that subsequent reconciliation no longer reverses them;
+`Synced` alone cannot validate an ignored field. Another sync does not remove a competing
+writer. Keep independent health/operator findings and unavailable checks in the report.

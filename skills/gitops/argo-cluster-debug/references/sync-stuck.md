@@ -20,8 +20,9 @@ $KCTL get applications.argoproj.io "$APP" -n "$APP_NS" -o jsonpath=''\
 date -u +%Y-%m-%dT%H:%M:%SZ
 ```
 
-Hooks and multiple waves can extend a sync. Judge progress from current resource
-evidence and expected deadlines, not a fixed grace period.
+Hooks and multiple waves can extend a sync. With observable progress within expected
+deadlines, recommend continued observation. A verified blocker needs repair before
+any rerun; an active operation is not repaired by requesting another sync.
 
 ## 1. Find the wave or hook it is waiting on
 
@@ -68,10 +69,10 @@ $KCTL get job <hook-job> -n <ns> -o jsonpath='uid={.metadata.uid} active={.statu
 $KCTL get pods -n <ns> -l batch.kubernetes.io/controller-uid=<job-uid>
 ```
 
-| Shape | Cause |
+| Shape | Cause and resolution choice |
 |---|---|
 | Job exists, pod `Pending` | Unschedulable, missing PVC, missing image pull secret. Read the pod events. |
-| Job exists, pod running forever | The hook command does not terminate. A migration waiting on a lock is the classic case. |
+| Job running without expected progress | Repair the verified command in Git or its external dependency through the owning service. Before proposing a rerun, establish whether partial migration work makes repetition unsafe. |
 | Job absent entirely | Check operation results and hook deletion policy: creation failure, successful cleanup and hook replacement differ. Absence alone does not establish failed creation. |
 | Job from a previous run still present | Inspect its hook deletion policy, deletion timestamp, finalizers and controller errors. An unset policy defaults to `BeforeHookCreation`; absence of the annotation alone does not explain a name collision. |
 
@@ -96,8 +97,10 @@ $KCTL get pvc <claim> -n <ns>
 $KCTL get events -n <ns> --field-selector involvedObject.uid=<blocked-resource-uid> --sort-by=.lastTimestamp | tail -30
 ```
 
-The tell is that the resource is applied, unchanged, and quiet — no errors anywhere,
-the sync simply never advances.
+Correct the evidenced dependency in its owning configuration: make a finite hook
+complete, allow the PVC's consumer to be created before waiting for binding, or restore
+the responsible service/operator. Change wave ordering only for a demonstrated ordering
+deadlock; weakening health checks does not repair an unhealthy workload.
 
 ## 4. Terminating
 
@@ -142,10 +145,9 @@ Applications. Report that scope while preserving independently observed faults.
 
 ## 6. Report
 
-Name the exact resource the operation is waiting on, its phase and wave, and why it
-cannot progress. "The sync is stuck" is not a diagnosis; "the sync is in `PreSync`
-waiting on Job `db-migrate`, whose pod has been `Pending` for 40 minutes with
-`FailedScheduling: insufficient memory`" is.
+Name the blocked resource, phase/wave, evidenced cause and owning correction. The
+verification target is hook completion or the relevant dependency becoming ready,
+followed by operation advancement; elapsed time or successful apply alone is insufficient.
 
 State whether the blocker is the sync machinery or an unhealthy workload. If it is a
 workload, explain the verified gate and continue the relevant health leaf; use
