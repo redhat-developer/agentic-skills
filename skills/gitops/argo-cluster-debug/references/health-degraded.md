@@ -85,12 +85,15 @@ $KCTL get events -n <ns> --field-selector involvedObject.name=<pod> \
 `--previous` often captures the crash before restart. Request it only when a previous
 container exists; use bounded current logs when they contain the needed evidence.
 
-Common causes and the evidence that confirms each:
+Match the concrete error before choosing a correction; `ErrImagePull` or
+`ImagePullBackOff` alone does not distinguish a bad reference from denied access.
 
-| Cause | Confirmed by |
+| Cause | Evidence and next step |
 |---|---|
-| Bad image or tag | `ErrImagePull` / `InvalidImageName`, event text naming the registry |
-| Registry auth or rate limit | `ImagePullBackOff` with `401`, `403`, or `toomanyrequests` in the event |
+| Bad image or tag | Invalid-reference or missing-manifest/tag error: correct the image in the owning manifest, Helm value or Kustomize override. A verified compatible previous image is an alternative when restoring service takes priority; do not guess a replacement tag. |
+| Registry authentication / access | For a denied pull (`401`, `403`), correct the implicated Pod-template/ServiceAccount `imagePullSecrets` reference, credential source or registry permission. Correlate `FailedToRetrieveImagePullSecret` with the failed pull; that warning alone does not prove access is blocked. Rotate credentials through their actual secret manager only when needed; these are image-pull credentials, not Argo CD Git credentials. |
+| Registry throttling | `429` or `toomanyrequests`: honor any reported retry interval; for recurring limits, have its owner assess authenticated access or an approved mirror. Repeated Pod restarts do not remove the limit. |
+| Registry connectivity or TLS | DNS, connection or certificate error: repair the evidenced node-to-registry connectivity or trust configuration through its owner. Do not disable TLS verification or change the image merely to conceal an access fault. |
 | Application crash on startup | `CrashLoopBackOff`, non-zero exit code, stack trace in `logs --previous` |
 | OOM | `lastState.terminated.reason: OOMKilled`; compare to `resources.limits.memory` |
 | Missing ConfigMap or Secret | `CreateContainerConfigError`, event naming the object. Note the object being missing does **not** itself make the app `Missing` |
@@ -138,3 +141,6 @@ can revert relevant live drift only when automation is enabled; `selfHeal: true`
 `automated.enabled: false` does not establish reversion. Regardless of automation,
 manifest defects such as a bad image, limit or environment value belong in Git.
 Report the exact observed defect and durable correction; do not execute a live edit.
+For image-pull recovery, verify the intended image/reference or managed credential
+has reached the workload, then successful container startup and workload readiness.
+Do not expose credential values or put plaintext credentials in Git.

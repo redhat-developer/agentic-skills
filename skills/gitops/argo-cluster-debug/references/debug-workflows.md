@@ -220,8 +220,9 @@ Use when: user reports canary/blue-green rollout stuck, aborted, or degraded.
    | Paused | Waiting for manual promotion or analysis |
    | Progressing | Actively rolling out |
    | Degraded | Rollout encountered errors |
-   | Aborting | Rollback in progress |
-   | Aborted | Rollback completed |
+
+   Abort is recorded in `.status.abort` and conditions, commonly with phase `Degraded`.
+   The abort flag alone does not establish restored availability or traffic routing.
 
 3. For canary rollouts, check current step and step index:
    ```bash
@@ -335,7 +336,22 @@ Use when: user reports canary/blue-green rollout stuck, aborted, or degraded.
     kubectl describe pods -n <namespace> -l rollouts-pod-template-hash=<canary-hash>
     ```
 
-11. Produce a root cause analysis report.
+11. Recommend the resolution matching the evidence:
+
+    | Observed cause/state | Resolution choice and recovery signal |
+    |---|---|
+    | Healthy, or an intentional approval pause | No repair. For requested advancement from a verified approval pause, propose normal promotion only when workload and analysis prerequisites permit; verify the resulting step or active Service. Promotion can advance analysis, so it is not a remedy for unresolved metrics. |
+    | Analysis running with observable progress | Continue observation within its configured policy. Elapsed time alone does not justify retry or abort. Verify new measurements and the expected step transition. |
+    | Analysis `Error` from provider connectivity, query or credentials | Correct the provider configuration/AnalysisTemplate or authoritative credential source. Recovery requires fresh valid measurements when analysis resumes. |
+    | Analysis `Inconclusive` | Preserve the pause while measurements are reviewed; correct a verified configuration error or obtain the intended promotion decision. Do not weaken thresholds just to proceed. |
+    | Valid failed metrics or a defective new revision | Correct the workload in Git; a compatible known-good revision is an alternative when restoration is preferred. If exposure must be stopped, consider abort as containment only after assessing stable capacity and the configured traffic strategy. Verify actual service availability and routing. |
+
+    For an aborted Rollout, propose retry only if the desired revision is still intended
+    and the underlying fault has been corrected. Retry clears the abort flag; it does not fix the cause.
+    Abort does not revert the desired pod template: a durable reversal belongs in Git.
+    Keep abort and retry as separate decisions under `../SKILL.md`'s write controls;
+    do not bypass analysis with `--full`. Reuse captured evidence for the recommendation,
+    and retain independent workload or traffic faults in the report.
 
 ---
 

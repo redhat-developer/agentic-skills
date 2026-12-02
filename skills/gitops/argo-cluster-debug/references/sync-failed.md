@@ -56,6 +56,11 @@ separate mechanisms.
 | `exceeded quota` | A ResourceQuota in the destination namespace. | Read the quota directly |
 | `namespaces "<ns>" not found` | Namespace creation was absent, failed or not completed before this task. | Section 7 |
 
+For verified quota rejection, correct unintended requests/counts in the owning
+manifest first. If demand is valid, have the quota owner assess the required allowance
+and capacity; increasing quota supplies no node capacity. Verify the rejected creation
+or update succeeds; a Pod may never have been created.
+
 ## 3. RBAC
 
 Two independent layers, and both can reject a sync. Check both; fixing one while the
@@ -90,6 +95,8 @@ $KCTL get appproject "$PROJ" -n "$NS" -o jsonpath=''\
 
 A project rejection reads differently — it names the project and happens before the API
 call — so the message distinguishes the two layers for you.
+Correct a workload that violates intended policy; only when access is intended should
+the project owner amend the specific restriction. Avoid broad wildcard grants.
 
 ## 4. Invalid manifests
 
@@ -102,10 +109,10 @@ $KCTL get crd <plural>.<group> \
 
 Causes worth separating, because they lead to different fixes:
 
-- The manifest is genuinely malformed. A render-time templating bug produces this and
-  the repo is where it gets fixed.
-- The CRD is an older version than the manifest expects. `unknown field` on a CR
-  usually means the operator providing the CRD has not been upgraded.
+- The manifest is malformed: correct its source or rendering inputs in Git.
+- The manifest requires a different CRD schema: prefer a compatible manifest when it
+  meets the intended behavior; otherwise propose an owner-managed supported upgrade.
+  An `unknown field` alone does not distinguish a typo from a version mismatch.
 - A missing-kind dry run was skipped, so an error surfaced only at apply time.
   Argo CD skips that dry run automatically when the CRD is in the same sync.
   `SkipDryRunOnMissingResource=true` does not disable schema validation for a kind
@@ -146,6 +153,9 @@ A webhook that is *unreachable* rather than *denying* produces a different messa
 `failed calling webhook ... connection refused` or `context deadline exceeded` — and is
 an infrastructure fault, not a policy rejection. Its `failurePolicy: Fail` turns an
 unreachable webhook into a blocked sync for every Application touching that kind.
+For a valid denial, correct the manifest; an erroneous policy needs its owner's narrow
+correction. For unavailability, restore the webhook dependency before retrying rather
+than disabling admission to bypass it.
 
 Correlate failures naming the same webhook across the relevant instance/destination.
 Reuse captured errors; if necessary query compact conditions/results in its watched
@@ -203,9 +213,11 @@ Source: [Argo CD 3.4 auto-sync decision](https://github.com/argoproj/argo-cd/blo
 
 ## 9. Report
 
-Name the failing resource when one is recorded, or the operation-level blocker. Quote
-its message and classify the evidenced cause. State whether retries remain or whether
-a terminal failure requires a changed desired input or separately authorized sync.
+Name the failing resource when recorded, or the operation-level blocker, with its
+message. Put the verified manifest, permission, hook or prerequisite repair before a
+retry. After the repair, prefer a scheduled retry when available; a terminal failure
+needs the recovery choice in section 8. Verification must show the previously blocked
+stage succeeds and the operation progresses; preserve separate workload-health findings.
 
 If the cause is RBAC on an operator-managed instance, do not produce a Role or
 RoleBinding manifest. Hand off to `operator-rbac.md`.
