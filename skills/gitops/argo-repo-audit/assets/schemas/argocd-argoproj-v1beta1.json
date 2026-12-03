@@ -7068,7 +7068,7 @@
               "type": "array"
             },
             "goRuntime": {
-              "description": "GoRuntime configures automatic Go runtime tuning (GOMEMLIMIT, GOMAXPROCS) for the Argo CD Application Controller from spec.controller.resources.limits. Available on OpenShift GitOps 1.23+ / gitops-operator master. GOMEMLIMIT is memoryLimitPercent of the memory limit (default 80). GOMAXPROCS is derived from the CPU limit in whole cores (floored at 1). User-defined GOMEMLIMIT/GOMAXPROCS under spec.controller.env take precedence and are not reconciled when limits change.",
+              "description": "GoRuntime configures automatic Go runtime tuning (GOMEMLIMIT, GOMAXPROCS) for the Argo CD Application Controller from spec.controller.resources.limits. GOMEMLIMIT is memoryLimitPercent of the memory limit (default 80). GOMAXPROCS is derived from the CPU limit in whole cores (floored at 1). User-defined GOMEMLIMIT/GOMAXPROCS under spec.controller.env take precedence and are not reconciled when limits change.",
               "type": "object",
               "properties": {
                 "enabled": {

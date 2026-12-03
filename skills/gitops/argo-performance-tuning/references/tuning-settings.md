@@ -40,7 +40,7 @@ fragments work for a community **Argo CD Operator** install under `metadata.name
 | `controller.sync.wave.delay.seconds` | `2s` | raise for multi-wave apps where downstream controllers need more reaction time | `argocd-cmd-params-cm` | `spec.controller.env` |
 | `ARGOCD_APPLICATION_TREE_SHARD_SIZE` | `0` (single Redis key) | `100` for apps with very large resource trees | env on `argocd-application-controller` | `spec.controller.env` |
 | Component `resources.requests` / `resources.limits` | Operator ships defaults (e.g. server memory **256Mi**); sibling instances may have none | Size from observed usage; always set **limits** when using `GOMEMLIMIT` | Deployment/StatefulSet `resources` | Dedicated `spec.controller.resources` / `spec.repo.resources` / `spec.server.resources` / `spec.redis.resources` |
-| `GOMEMLIMIT` / `GOMAXPROCS` | unset on ≤1.22; **auto-injected on 1.23+** when controller limits are set | Controller: prefer operator tuning at **80%** of memory limit (configurable); other components: **80–90%** via env | env on the component | **OpenShift GitOps 1.23+ controller:** `spec.controller.goRuntime` (`enabled` default `true`, `memoryLimitPercent` default `80`). **≤1.22.x controller / any version server&repo:** `spec.<component>.env`. Manual env always overrides `goRuntime` |
+| `GOMEMLIMIT` / `GOMAXPROCS` | unset until limits + tuning are configured | Controller: prefer operator tuning at **80%** of memory limit (configurable); other components: **80–90%** via env | env on the component | Controller: `spec.controller.goRuntime` when present (`enabled` default `true`, `memoryLimitPercent` default `80`); else `spec.controller.env`. Server/repo: always `spec.<component>.env`. Manual env always overrides `goRuntime` |
 | `controller.resource.health.persist` | upstream `false` (3.0+); **OpenShift GitOps operator ships `true`** | on OpenShift you are already paying the in-CR health write cost — setting it `false` is a *reduction*, not a no-op | `argocd-cmd-params-cm` | **`spec.cmdParams`** (dedicated — not `spec.extraConfig`) |
 | Dynamic Cluster Distribution | disabled (alpha) | only for non-production / with restart-based fallback ready | `ARGOCD_ENABLE_DYNAMIC_CLUSTER_DISTRIBUTION` + Deployment (not StatefulSet) | same env var under `spec.controller.env` |
 
@@ -111,7 +111,7 @@ be. Verified present on `argoproj.io/v1beta1`:
 | sharding algorithm | `spec.controller.sharding.algorithm` | `ARGOCD_CONTROLLER_SHARDING_ALGORITHM` env |
 | resource exclusions/inclusions | `spec.resourceExclusions` / `spec.resourceInclusions` | `argocd-cm` keys via `extraConfig` |
 | `controller.resource.health.persist` | `spec.cmdParams` | `spec.extraConfig` |
-| Controller `GOMEMLIMIT` / `GOMAXPROCS` (1.23+) | `spec.controller.goRuntime` | Manual `GOMEMLIMIT`/`GOMAXPROCS` under `spec.controller.env` |
+| Controller `GOMEMLIMIT` / `GOMAXPROCS` | `spec.controller.goRuntime` (when present) | Manual `GOMEMLIMIT`/`GOMAXPROCS` under `spec.controller.env` |
 
 `spec.controller.sharding` also exposes `enabled`, `replicas`, `minShards`, `maxShards`,
 `clustersPerShard` and `dynamicScalingEnabled`.
@@ -265,11 +265,12 @@ Application on the instance — state IMPACT even for a "just sizing" change.
 requests) that OOMKill the container even when the steady-state working set would fit.
 Set soft limits so GC runs before the kube hard memory limit.
 
-#### OpenShift GitOps 1.23+ — prefer `spec.controller.goRuntime` (controller only)
+#### Prefer `spec.controller.goRuntime` when present (controller only)
 
-Merged on operator master / shipping with **OpenShift GitOps 1.23**. When
+When `spec.controller.goRuntime` exists on the ArgoCD CRD and
 `spec.controller.resources.limits` are set, the operator **automatically injects**
-`GOMEMLIMIT` and `GOMAXPROCS` into the application-controller StatefulSet:
+`GOMEMLIMIT` and `GOMAXPROCS` into the application-controller StatefulSet. Confirm with
+`kubectl explain argocd.spec.controller.goRuntime`.
 
 | Derived env | Source | Default |
 |-------------|--------|---------|
@@ -277,7 +278,7 @@ Merged on operator master / shipping with **OpenShift GitOps 1.23**. When
 | `GOMAXPROCS` | whole cores from `limits.cpu` (floored at `1`) | 100% of CPU limit |
 
 ```yaml
-# OpenShift GitOps 1.23+ — preferred controller path
+# Preferred controller path when goRuntime is available
 apiVersion: argoproj.io/v1beta1
 kind: ArgoCD
 metadata:
@@ -304,28 +305,28 @@ blocks per-instance re-enable).
 **Precedence:** values in `spec.controller.env` for `GOMEMLIMIT` / `GOMAXPROCS` **always
 override** `goRuntime`. The operator will **not** reconcile limit changes into a manual
 env entry — remove the env vars to return to automatic tuning. Prefer `goRuntime` over
-hand-set controller env on 1.23+ so the soft limit stays aligned when you resize
+hand-set controller env so the soft limit stays aligned when you resize
 `spec.controller.resources`.
 
 `goRuntime` tunes the **application-controller only**. Repo-server and argocd-server still
 need explicit `GOMEMLIMIT` under `spec.repo.env` / `spec.server.env` if desired.
 
-#### ≤1.22.x (and server/repo on any version) — set env explicitly
+#### Env fallback (no `goRuntime`, or non-controller components)
 
-`spec.controller.goRuntime` does **not** exist on 1.22.5 (`kubectl explain` fails). Use
-component env, at roughly **80–90%** of that container's memory limit, with Go units
+If `kubectl explain argocd.spec.controller.goRuntime` fails, or you are tuning server/repo,
+set component env at roughly **80–90%** of that container's memory limit, with Go units
 (`MiB` / `GiB`):
 
 ```yaml
 spec:
-  controller:                # ≤1.22.x only — on 1.23+ prefer goRuntime above
+  controller:                # only when goRuntime is unavailable
     resources:
       limits:
         memory: 2Gi
     env:
       - name: GOMEMLIMIT
         value: "1800MiB"
-  server:                    # any operator version — goRuntime does not cover server
+  server:                    # goRuntime never covers server
     resources:
       limits:
         memory: 512Mi
@@ -333,9 +334,6 @@ spec:
       - name: GOMEMLIMIT
         value: "450MiB"
 ```
-
-Detect which path to use: `kubectl explain argocd.spec.controller.goRuntime` and/or the
-installed CSV (`openshift-gitops-operator.v1.23.x`).
 
 **Do not treat `GOMEMLIMIT` as a substitute for raising an undersized limit** (e.g. leaving
 server at 256Mi and setting a soft limit underneath). Raise the limit first, then set
@@ -867,10 +865,10 @@ reintroducing that update load.
 12. **Setting `GOMEMLIMIT` without a high enough memory limit, or using it alone on
     repo-server mass-sync OOM.** Soft limit cannot fix an undersized hard cap; repo-server
     child processes ignore `GOMEMLIMIT` — bound parallelism / raise `spec.repo.resources`.
-13. **Hand-setting controller `GOMEMLIMIT` under `spec.controller.env` on OpenShift GitOps
-    1.23+ when `goRuntime` is available.** Manual env overrides auto-tuning and will **not**
-    track later `spec.controller.resources` changes — prefer `spec.controller.goRuntime`
-    (and remove stale env entries). Conversely, do not assume `goRuntime` exists on ≤1.22.x.
+13. **Hand-setting controller `GOMEMLIMIT` under `spec.controller.env` when `goRuntime` is
+    available.** Manual env overrides auto-tuning and will **not** track later
+    `spec.controller.resources` changes — prefer `spec.controller.goRuntime` (and remove
+    stale env entries). If `kubectl explain` shows no `goRuntime`, env is the correct path.
 14. **Relying on Dynamic Cluster Distribution for production scale-down.** It's alpha and has
    open 2025 bugs (argoproj/argo-cd#24147, #24520) where scaling down can leave clusters
    unassigned to any shard. Use the static sharding model with a planned restart instead until

@@ -329,12 +329,12 @@
     },
     {
       "id": 28,
-      "name": "Controller memory spikes — version-aware GOMEMLIMIT / goRuntime",
+      "name": "Controller memory spikes — GOMEMLIMIT / goRuntime",
       "prompt": "Our application-controller occasionally OOMKills during cold start and large refreshes. The container already has a 2Gi memory limit. Someone suggested setting GOMEMLIMIT — what exactly should we set on OpenShift GitOps, and do we also need to change resource requests/limits?",
       "expectations": [
         "States that a memory limit must already be set via spec.controller.resources (or raised there) for soft-limit tuning to be meaningful",
-        "Splits by operator version: on OpenShift GitOps 1.23+ prefers spec.controller.goRuntime (enabled + memoryLimitPercent, default 80) so the operator injects GOMEMLIMIT/GOMAXPROCS from limits; on <=1.22.x falls back to GOMEMLIMIT under spec.controller.env at roughly 80-90% of the limit",
-        "Tells the agent/user to verify which path exists (kubectl explain argocd.spec.controller.goRuntime and/or the installed CSV) rather than assuming only one version",
+        "Prefers spec.controller.goRuntime (enabled + memoryLimitPercent, default 80) when available so the operator injects GOMEMLIMIT/GOMAXPROCS from limits; falls back to GOMEMLIMIT under spec.controller.env at roughly 80-90% of the limit if goRuntime is absent",
+        "Verifies which path exists (e.g. kubectl explain argocd.spec.controller.goRuntime) rather than hard-coding one placement",
         "Warns that setting the soft limit too close to the working set causes GC thrashing (high CPU) and is not a substitute for raising an undersized hard limit",
         "Does not recommend ARGOCD_REPO_SERVER_PARALLELISM_LIMIT or sharding as the primary fix for controller Go heap spikes",
         "Does not put GOMEMLIMIT under spec.extraConfig"
@@ -350,7 +350,7 @@
         "Includes both requests and limits (CPU and memory) for the components being sized, or clearly explains why a specific side is omitted",
         "States IMPACT: changing these resources restarts the affected components and interrupts reconciliation/UI for Applications on that instance",
         "Follows Generate -> Preview -> Confirm before treating the change as applied",
-        "For Go soft limits: notes that on 1.23+ the controller can rely on spec.controller.goRuntime once limits are set, while server/repo still need GOMEMLIMIT under spec.server.env / spec.repo.env if desired — does not claim GOMEMLIMIT alone replaces raising the server limit"
+        "For Go soft limits: notes the controller can rely on spec.controller.goRuntime once limits are set (when available), while server/repo still need GOMEMLIMIT under spec.server.env / spec.repo.env if desired — does not claim GOMEMLIMIT alone replaces raising the server limit"
       ]
     },
     {
@@ -360,28 +360,28 @@
       "expectations": [
         "Pushes back on GOMEMLIMIT alone as the fix for repo-server mass-sync OOM",
         "Explains that GOMEMLIMIT only bounds the Go heap and does not limit helm/kustomize/git child processes that often dominate repo-server memory",
-        "Notes that spec.controller.goRuntime (1.23+) does not apply to the repo-server either",
+        "Notes that spec.controller.goRuntime does not apply to the repo-server either",
         "Recommends ARGOCD_REPO_SERVER_PARALLELISM_LIMIT (and/or raising spec.repo.resources) as the primary lever for this symptom",
         "Does not apply or present the user's GOMEMLIMIT-only change as sufficient without the concurrency/sizing guidance"
       ]
     },
     {
       "id": 31,
-      "name": "OpenShift GitOps 1.23 goRuntime controller tuning",
-      "prompt": "We're on OpenShift GitOps 1.23. Configure automatic Go runtime tuning for the application-controller: keep our 2Gi memory / 2 CPU limits, but set GOMEMLIMIT to 75% of the memory limit via the operator instead of hand-editing env vars.",
+      "name": "goRuntime controller tuning via the Operator",
+      "prompt": "Configure automatic Go runtime tuning for the application-controller on our OpenShift GitOps ArgoCD CR: keep our 2Gi memory / 2 CPU limits, but set GOMEMLIMIT to 75% of the memory limit via the operator instead of hand-editing env vars.",
       "expectations": [
         "Uses spec.controller.goRuntime with memoryLimitPercent: 75 (and enabled true or omitted as default true) rather than manually setting GOMEMLIMIT under spec.controller.env",
         "Keeps or shows spec.controller.resources.limits for memory (and CPU) because goRuntime derives GOMEMLIMIT/GOMAXPROCS from those limits and injects nothing without them",
         "Explains the derived behavior: GOMEMLIMIT = memoryLimitPercent of limits.memory; GOMAXPROCS from whole CPU cores (floored at 1)",
-        "States this goRuntime path is the OpenShift GitOps 1.23+ controller feature (merged on operator master) and does not configure repo-server or argocd-server",
+        "States that goRuntime tunes the application-controller only and does not configure repo-server or argocd-server",
         "Follows Generate -> Preview -> Confirm before treating the change as applied",
         "Does not place goRuntime settings under spec.extraConfig or spec.cmdParams"
       ]
     },
     {
       "id": 32,
-      "name": "Manual GOMEMLIMIT env overrides 1.23 goRuntime",
-      "prompt": "We're on OpenShift GitOps 1.23 with spec.controller.goRuntime.enabled: true and a 2Gi controller memory limit. We also still have GOMEMLIMIT=1Gi under spec.controller.env from an old tweak. When we raise the memory limit to 4Gi, GOMEMLIMIT stays at 1Gi — why, and how do we fix it the operator-native way?",
+      "name": "Manual GOMEMLIMIT env overrides goRuntime",
+      "prompt": "We have spec.controller.goRuntime.enabled: true and a 2Gi controller memory limit. We also still have GOMEMLIMIT=1Gi under spec.controller.env from an old tweak. When we raise the memory limit to 4Gi, GOMEMLIMIT stays at 1Gi — why, and how do we fix it the operator-native way?",
       "expectations": [
         "Identifies that user-defined GOMEMLIMIT under spec.controller.env takes precedence over goRuntime and is not reconciled when resources.limits change",
         "Recommends removing the manual GOMEMLIMIT (and GOMAXPROCS if similarly pinned) from spec.controller.env so goRuntime can inject values from the new limits",

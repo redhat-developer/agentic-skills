@@ -156,7 +156,7 @@ Map the reported symptom to the bottleneck using this table, then read the match
 | One commit to a monorepo triggers mass re-render for every Application in that repo, even untouched paths | Manifest cache invalidated by commit SHA, not by changed paths | `argocd.argoproj.io/manifest-generate-paths` annotation |
 | repo-server `OOMKilled` / CrashLoopBackOff during a mass sync or large push | Unbounded concurrent manifest generation | `ARGOCD_REPO_SERVER_PARALLELISM_LIMIT` |
 | **argocd-server** `OOMKilled` (exit 137), often while idle | Memory limit too low for the API/UI server — commonly an Operator default (e.g. 256Mi) rather than a concurrency problem | Raise `spec.server.resources` on the ArgoCD CR (and optionally set `GOMEMLIMIT` to ~80–90% of the new limit). Compare against a sibling instance with no limit set before assuming a leak; parallelism settings will not help |
-| Controller / server Go memory spikes → intermittent OOM with a limit already set | Go heap hits the kube hard limit before GC | **1.23+ controller:** `spec.controller.goRuntime` (auto `GOMEMLIMIT`/`GOMAXPROCS` from limits). **≤1.22 / server / repo:** `GOMEMLIMIT` via `spec.<component>.env` at ~80–90% of the memory limit |
+| Controller / server Go memory spikes → intermittent OOM with a limit already set | Go heap hits the kube hard limit before GC | Controller: prefer `spec.controller.goRuntime` when present (auto `GOMEMLIMIT`/`GOMAXPROCS` from limits); otherwise / for server & repo: `GOMEMLIMIT` via `spec.<component>.env` at ~80–90% of the memory limit |
 | Pods CPU-throttled or pending / rightsizing needed | Missing or wrong `requests`/`limits` | Dedicated `spec.controller.resources` / `spec.repo.resources` / `spec.server.resources` (not hand-edited Deployments) |
 | Git provider rate-limiting / 429s / org-wide block | Unbounded concurrent `git ls-remote` | `ARGOCD_GIT_LS_REMOTE_PARALLELISM_LIMIT` |
 | `context deadline exceeded` in UI/CLI viewing a complex Application | API server timeout shorter than actual render time | `ARGOCD_SERVER_REPO_SERVER_TIMEOUT_SECONDS` (align with `ARGOCD_EXEC_TIMEOUT`) |
@@ -210,7 +210,7 @@ steps and the typed-name requirement for destructive operations:
    the OpenShift GitOps Operator, prefer dedicated CR fields when they exist
    (`spec.controller.appSync`, `spec.controller.parallelismLimit`, `spec.repo.execTimeout`,
    `spec.controller.processors`, `spec.controller.sharding`, `spec.resourceExclusions`,
-   `spec.cmdParams`, and on **1.23+** `spec.controller.goRuntime`) and fall back to
+   `spec.cmdParams`, `spec.controller.goRuntime` when the CRD exposes it) and fall back to
    `spec.repo.env` / `spec.controller.env` / `spec.extraConfig` only for settings with no
    dedicated field — get this wrong and the change silently does nothing or is overridden.
    Check the **Common mistakes** list in `references/tuning-settings.md` before presenting
@@ -249,11 +249,9 @@ and Git provider rate-limit headers. Recommend changing **one** major setting at
 | User reports high CPU from the same apps repeatedly self-healing | Check self-heal backoff (`--self-heal-backoff-*` via `spec.controller.extraCommandArgs` on the Operator) before raising `timeout.reconciliation` globally — distinct from ignoreResourceUpdates and from polling cadence |
 | **argocd-server** `OOMKilled` (not repo-server) | Treat as memory-limit sizing (`spec.server.resources`), often the Operator 256Mi default — do **not** reach for repo-server parallelism limits; pair a raised limit with `GOMEMLIMIT` under `spec.server.env` (`goRuntime` does not cover server) |
 | User sets `GOMEMLIMIT` but leaves an undersized memory limit | Soft limit cannot fix a hard cap that is too low — raise `spec.<component>.resources` limits first, then set `GOMEMLIMIT` / `goRuntime` against the new value |
-| OpenShift GitOps **1.23+** controller memory tuning | Prefer `spec.controller.goRuntime` (`enabled`, `memoryLimitPercent`, default 80) over hand-set `spec.controller.env` `GOMEMLIMIT` — manual env overrides auto-tuning and will not track limit changes |
-| User expects `spec.controller.goRuntime` on OpenShift GitOps ≤1.22.x | Field is absent until 1.23 — verify with `kubectl explain`; fall back to `spec.controller.env` |
-| Manual controller `GOMEMLIMIT` left in env after upgrading to 1.23 | Warn that env wins forever over `goRuntime`; remove it to restore automatic reconcile from limits |
+| Controller Go memory tuning on the Operator | Prefer `spec.controller.goRuntime` (`enabled`, `memoryLimitPercent`, default 80) when the field exists; fall back to `spec.controller.env` if `kubectl explain argocd.spec.controller.goRuntime` fails. Manual env overrides `goRuntime` and will not track later limit changes — remove stale env to restore auto-tuning |
 | Repo-server OOM blamed only on `GOMEMLIMIT` | Child `helm`/`git` processes are outside the Go heap — prefer parallelism limit + `spec.repo.resources`, not `GOMEMLIMIT` alone (`goRuntime` also does not apply to repo-server) |
-| Repo-server/controller already restarting with `OOMKilled` | Treat as urgent — for mass-sync repo-server OOM prefer parallelism limits; for controller Go heap spikes on 1.23+ pair `spec.controller.resources` with `goRuntime` |
+| Repo-server/controller already restarting with `OOMKilled` | Treat as urgent — for mass-sync repo-server OOM prefer parallelism limits; for controller Go heap spikes pair `spec.controller.resources` with `goRuntime` (or env fallback) |
 | Multiple ArgoCD instances on the cluster | Read every setting **per instance** — a finding on `openshift-gitops` does not transfer to a sibling CR |
 | Cluster not reachable | Report the error and stop; do not generate apply commands for a cluster you cannot validate against |
 
