@@ -52,17 +52,6 @@ KNOWN_DIVERGENCES = {
     "spec.controller.sharding.algorithm":
         "OpenShift GitOps 1.21.3 has it; upstream argocd-operator v0.18.0 does not",
 
-    # OpenShift GitOps 1.23+ / gitops-operator master: automatic Go runtime tuning.
-    # Absent from the shipped upstream argocd-operator schema and from live 1.22.5
-    # (`oc explain argocd.spec.controller.goRuntime` fails). Documented at
-    # https://gitops-operator.readthedocs.io/en/latest/usage/go-runtime-tuning/
-    "spec.controller.goRuntime":
-        "OpenShift GitOps 1.23+ / operator master; absent from shipped argocd-operator schema and 1.22.5",
-    "spec.controller.goRuntime.enabled":
-        "OpenShift GitOps 1.23+ / operator master; absent from shipped argocd-operator schema and 1.22.5",
-    "spec.controller.goRuntime.memoryLimitPercent":
-        "OpenShift GitOps 1.23+ / operator master; absent from shipped argocd-operator schema and 1.22.5",
-
     # A CORE Kubernetes field, not an Argo CRD one, so it cannot resolve against the
     # Argo schemas this script loads. Verified against the Kubernetes batch/v1
     # OpenAPI spec: io.k8s.api.batch.v1.CronJobSpec.suspend, type boolean.
