@@ -2,20 +2,24 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in this project, please report it
-responsibly by emailing the maintainers directly rather than opening a public issue.
+Security issues in this project are handled through **Red Hat Product Security**,
+the same process used for Red Hat products.
 
-**Do not open a public GitHub issue for security vulnerabilities.**
+- Email **secalert@redhat.com**, or
+- follow the instructions at <https://access.redhat.com/security/team/contact/>,
+  which include Red Hat Product Security's PGP key for encrypted reports.
 
-When reporting, please include:
+**Do not open a public GitHub issue for security vulnerabilities.** Name this
+repository (`redhat-developer/agentic-skills`) and the affected skill in your report,
+and include:
 
 - Description of the vulnerability
 - Steps to reproduce
 - Potential impact
 - Suggested fix (if any)
 
-We will acknowledge receipt within 48 hours and aim to provide a fix or
-mitigation within 7 days for critical issues.
+Red Hat Product Security coordinates acknowledgement, fixes and disclosure under
+[Red Hat Coordinated Vulnerability Disclosure](https://access.redhat.com/articles/red-hat-coordinated-vulnerability-disclosure).
 
 ## Scope
 
