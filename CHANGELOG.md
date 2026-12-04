@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed — Technology Preview, and preparation for the Red Hat Ecosystem Catalog
+
+- **Support level is now Technology Preview, with community support through GitHub
+  issues** and no Red Hat support case channel. The README support section adopts the
+  catalog's Technology Preview definition and the in-scope / out-of-scope support language
+  the catalog requires.
+- **Security reports go to Red Hat Product Security** (`secalert@redhat.com`) under Red
+  Hat Coordinated Vulnerability Disclosure, as the catalog requires for marketplace
+  listings. `SECURITY.md` previously said to email unnamed maintainers.
+- **Draft catalog listing** in `catalog/ecosystem-listing.draft.yaml`, with open items
+  marked TODO (logo, listing ops contact, support channel, pinned release).
+- **Plugin manifests aligned on version 0.2.0** — they disagreed (`0.1.0` and `0.0.1`).
+
 ### Changed — the Argo skill set is reorganised around one principle
 
 **Read the world, recommend the change, let Git carry it.** What remains either analyses
