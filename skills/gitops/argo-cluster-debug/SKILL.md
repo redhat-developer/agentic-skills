@@ -132,7 +132,7 @@ Diagnosis is read-only: do not sync Applications, refresh by mutation, edit reso
 install components, or delete Applications. Only explicitly requested Argo Rollouts
 runtime control — **promote, abort, retry** — is in scope for writes.
 
-Each permitted write follows [`../write-safety.md`](../write-safety.md): Generate →
+Each permitted write follows [`references/write-safety.md`](references/write-safety.md): Generate →
 Preview → Blast radius → Confirm → Verify. Destructive operations additionally require
 the resource name as confirmation. If the target is ambiguous, resolve it before a
 write. Verify resulting Rollout phase, abort flag, step and conditions, not just CLI

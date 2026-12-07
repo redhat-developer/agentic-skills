@@ -1,10 +1,11 @@
 # Write safety protocol
 
-**Shared protocol, not a skill.** Imported by `argo-cluster-debug` and
-`argo-performance-tuning`. It is a file rather than a directory on purpose: every skill
-enumerator in this repo matches `skills/<product>/<skill>/` as a *directory*
-(`scripts/check-skill-registration.sh`, `ci.yml`, `release.yml`), so a directory here
-would be treated as an unregistered skill and fail CI.
+**Shared protocol, not a skill.** Followed by `argo-cluster-debug` and
+`argo-performance-tuning`. The source of truth is `shared/gitops/write-safety.md`; each
+skill that follows it carries an identical copy at `references/write-safety.md`, so the
+protocol ships with the skill however it is installed (a single-skill `npx skills add`,
+a catalog install, or the Lightspeed skills image). Edit the shared file and run
+`make sync-shared`; CI fails if a copy drifts.
 
 **Every write follows: Generate → Preview → Blast radius → Confirm → Verify.** Preview
 shows what changes on the object; blast radius shows who else is affected. Those are
@@ -68,7 +69,7 @@ every Application on the instance depends on.
 Compute it, and show the result before asking to confirm:
 
 ```bash
-<repo-root>/scripts/blast-radius.sh <kind> <name> [namespace]
+bash <skill-dir>/scripts/blast-radius.sh <kind> <name> [namespace]
 ```
 
 Handles `ArgoCD`, `AppProject`, `ApplicationSet`, `Application`, `RolloutManager` and the

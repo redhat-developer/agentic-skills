@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed — the write-safety protocol and blast-radius check now ship with each skill
+
+- **Skills no longer reference files outside their own directory.** `write-safety.md`
+  (linked as `../write-safety.md`) and `blast-radius.sh` (called as
+  `<repo-root>/scripts/blast-radius.sh`) only existed in a full clone. A single-skill
+  install — `npx skills add`, a catalog install, or the Lightspeed image, which copies
+  `skills/` only — lacked the script, so the blast-radius step of every write and
+  recommendation had nothing to run.
+- **Source of truth moves to `shared/gitops/`**; `argo-cluster-debug` and
+  `argo-performance-tuning` carry copies of both files, and `argo-repo-audit` carries
+  `blast-radius.sh`. `make sync-shared` writes the copies, and CI
+  (`scripts/sync-shared.sh --check`) fails if one is missing, differs, or loses its
+  executable bit.
+- **Fixed a broken path to the credential scanner**: `argo-repo-audit`'s security
+  reference called `<repo-root>/scripts/scan-credentials.sh`; the script lives in the
+  skill's own `scripts/`.
+
 ### Changed — the Argo skill set is reorganised around one principle
 
 **Read the world, recommend the change, let Git carry it.** What remains either analyses

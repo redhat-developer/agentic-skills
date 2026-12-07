@@ -70,6 +70,9 @@ jobs:
       - name: blast-radius behaviour (incl. the silent-zero failure paths)
         run: bash tests/blast-radius/test.sh
 
+      - name: Skill copies of shared files match shared/
+        run: bash scripts/sync-shared.sh --check
+
       - name: Validate eval expectations against CRD schemas
         run: bash scripts/check-eval-expectations.sh
 
