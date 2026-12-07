@@ -25,8 +25,10 @@ Makefile                              # Schema downloads and test targets
 2. Read all files in `references/` and `scripts/` before making changes
 3. Keep `SKILL.md` under ~15KB — heavy reference material belongs in `references/`
 4. A skill must not reference files outside its own directory — it is installed on its own.
-   For a file several skills need, put the source in `shared/` and add it to
-   `scripts/sync-shared.sh`; CI fails if a skill's copy drifts
+   To route to another skill, hand off by skill **name** ("the `argo-cluster-debug`
+   skill"), never by path. For a file several skills need, put the source in `shared/`
+   and add it to `scripts/sync-shared.sh`. CI enforces both
+   (`make test-self-contained`, `make test-shared-sync`)
 
 ## Running Skill Evals
 
