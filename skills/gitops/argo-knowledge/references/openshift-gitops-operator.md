@@ -169,9 +169,9 @@ must agree** to the destination permission grant.
 
 Watching `Application` objects in other namespaces is configured separately through
 `ArgoCD.spec.sourceNamespaces` on a supported cluster-scoped instance and the
-AppProject's `spec.sourceNamespaces`. For live watch-scope diagnosis, load
-`../../argo-cluster-debug/SKILL.md`, then
-`../../argo-cluster-debug/references/operator-apps-in-any-namespace.md`.
+AppProject's `spec.sourceNamespaces`. For live watch-scope diagnosis, hand off to the
+`argo-cluster-debug` skill and its apps-in-any-namespace guide
+(`references/operator-apps-in-any-namespace.md` in that skill).
 
 Tenant side — a `NamespaceManagement` CR *in the tenant namespace*:
 
@@ -204,8 +204,8 @@ On the `ArgoCD` side each entry requires both `name` and `allowManagedBy`.
 
 **Gotchas**
 - Both sides must agree. For feature enablement, status conditions and missing
-  destination grants, load `../../argo-cluster-debug/SKILL.md`, then
-  `../../argo-cluster-debug/references/operator-rbac.md`. Keep the diagnostic
+  destination grants, hand off to the `argo-cluster-debug` skill and its operator RBAC guide
+  (`references/operator-rbac.md` in that skill). Keep the diagnostic
   procedure there; this section describes the CR fields.
 - Configure the handshake instead of hand-editing generated destination Roles or
   RoleBindings. It does not configure the `--application-namespaces` watch flag.

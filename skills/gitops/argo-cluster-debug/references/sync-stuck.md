@@ -141,7 +141,7 @@ observations before attributing the blocker to the controller.
 
 Correlate current OOM/restart failures with the affected controller shard and
 Applications. Report that scope while preserving independently observed faults.
-`../../argo-performance-tuning/SKILL.md` covers controller sizing and sharding.
+The `argo-performance-tuning` skill covers controller sizing and sharding.
 
 ## 6. Report
 

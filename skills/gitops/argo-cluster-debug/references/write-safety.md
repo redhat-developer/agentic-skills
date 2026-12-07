@@ -1,11 +1,13 @@
 # Write safety protocol
 
 **Shared protocol, not a skill.** Followed by `argo-cluster-debug` and
-`argo-performance-tuning`. The source of truth is `shared/gitops/write-safety.md`; each
-skill that follows it carries an identical copy at `references/write-safety.md`, so the
-protocol ships with the skill however it is installed (a single-skill `npx skills add`,
-a catalog install, or the Lightspeed skills image). Edit the shared file and run
-`make sync-shared`; CI fails if a copy drifts.
+`argo-performance-tuning`; each carries this file as `references/write-safety.md`, and
+that copy is authoritative for the skill it ships in. `<skill-dir>` below is the
+directory containing that skill's `SKILL.md` — not the user's project or working
+directory.
+
+<!-- Maintainers: the source is shared/gitops/write-safety.md in the agentic-skills
+repository. Edit it there and run `make sync-shared`; CI fails if a copy drifts. -->
 
 **Every write follows: Generate → Preview → Blast radius → Confirm → Verify.** Preview
 shows what changes on the object; blast radius shows who else is affected. Those are
@@ -102,6 +104,9 @@ confirm deletion."*
 **After every applied change, check it took effect and show the output.** An apply
 returning `configured` means the API accepted the object — not that the operator
 reconciled it, the pods rolled, or the thing you wanted is true.
+
+`$KCTL` is the CLI the skill selected (`oc` or `kubectl`) and `$NS` the Argo CD instance
+namespace. Shell calls may start fresh, so set both before running these.
 
 | Operation | Verify with |
 |---|---|

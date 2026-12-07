@@ -25,7 +25,7 @@ For repo-server timeouts, distinguish repository connectivity, renderer executio
 and controller/server RPC deadlines from their actual error messages. Inspect the
 relevant effective configuration and running version; do not assume all `rpc error`
 messages mean OOM or increase a timeout without evidence. Controller capacity issues
-can require `../../argo-performance-tuning/SKILL.md`.
+can require the `argo-performance-tuning` skill.
 
 ## Health Check Issues
 

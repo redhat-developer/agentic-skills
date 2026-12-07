@@ -116,7 +116,7 @@ from `assets/schemas/`), and Kustomize overlay builds.
   Never let a clean Pass 2 imply the repo is free of hardcoded credentials.
 
 **Never print a credential value.** Report file, line and key name; run
-`scripts/scan-credentials.sh <repo-root>`, which redacts values by construction. Do not
+`bash <skill-dir>/scripts/scan-credentials.sh <repo-root>`, which redacts values by construction. Do not
 `cat` a Secret manifest, and do not `base64 -d` a `data:` value to "confirm" it — the
 decoded secret lands in the transcript, and whether it decodes cleanly was never the
 question. If judging severity genuinely requires seeing a value, ask the user first.
@@ -275,7 +275,7 @@ Warning  — AppProject 'team-a' allows sourceRepos: '*'
 
 This skill reads files and does not touch a cluster, so impact is reasoned from the
 manifests — **say so** rather than implying it was verified live. If a cluster happens
-to be reachable and the finding concerns a fan-out object, `<skill-dir>/scripts/blast-radius.sh`
+to be reachable and the finding concerns a fan-out object, `bash <skill-dir>/scripts/blast-radius.sh <kind> <name> <namespace>`
 will resolve the real affected set.
 
 "Impact: none beyond this file" is a fine answer and should be stated, not omitted.

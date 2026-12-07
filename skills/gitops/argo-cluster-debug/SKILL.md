@@ -124,7 +124,7 @@ additional generic troubleshooting.
 - Inspect the installed CRD schema/version before recommending operator fields.
   Source checks against an operator commit do not prove every packaged release
   supports the same inputs. Credential rotation belongs to its authoritative secret
-  management: see `../argo-knowledge/references/openshift-gitops-operator.md` when needed.
+  management: the `argo-knowledge` skill's operator-CRD reference covers the fields when needed.
 
 ## Writes: Rollout control only
 

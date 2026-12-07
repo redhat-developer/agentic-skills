@@ -189,6 +189,8 @@ entirely. Compute the affected set and show it before asking to confirm:
 bash <skill-dir>/scripts/blast-radius.sh ArgoCD <name> <namespace>
 ```
 
+`<skill-dir>` is the directory containing this `SKILL.md`, not the user's working directory.
+
 `spec.resourceExclusions` and `resourceTrackingMethod` are the widest of these: they
 change what **every** Application on the instance tracks.
 
