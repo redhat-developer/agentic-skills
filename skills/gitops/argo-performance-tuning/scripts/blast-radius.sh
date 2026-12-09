@@ -118,11 +118,11 @@ exists() {  # exists <resource> <name> [-n ns]
   local out rc
   out="$($KCTL get "$@" -o name 2>&1)"; rc=$?
   [[ $rc -eq 0 ]] && return 0
-  if printf '%s' "$out" | grep -qi 'forbidden'; then
+  if grep -qi 'forbidden' <<<"$out"; then
     die_unknown "could not read $1/$2 — $(printf '%s' "$out" | head -1)"
     return 2
   fi
-  if printf '%s' "$out" | grep -qiE '\(NotFound\)|not found'; then
+  if grep -qiE '\(NotFound\)|not found' <<<"$out"; then
     return 1
   fi
   die_unknown "could not read $1/$2 — $(printf '%s' "$out" | head -1)"
@@ -330,7 +330,7 @@ case "$KIND" in
         # automated.prune. An earlier version keyed this off prune and told callers a
         # delete "orphans" the resources for the common finalizer-set, prune-unset case
         # (app-of-apps children) — where the delete actually removes every workload.
-        if printf '%s' "$fin" | grep -q 'resources-finalizer.argocd.argoproj.io'; then
+        if grep -q 'resources-finalizer.argocd.argoproj.io' <<<"$fin"; then
           echo "  Finalizer resources-finalizer.argocd.argoproj.io is set — DELETING this"
           echo "  Application (kubectl or argocd) deletes all $cnt managed resource(s) above."
         else

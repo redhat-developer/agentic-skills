@@ -8,7 +8,7 @@ All notable changes to this project will be documented in this file.
 
 Three reads bypassed `try_get` with `2>/dev/null`, so a failure rendered as a normal
 answer instead of UNKNOWN. A failed read now flags UNKNOWN and the run exits 4 with the
-"lookups FAILED" footer. No command in the script discards its errors any more.
+"lookups FAILED" footer. No lookup discards its errors any more.
 
 - **ArgoCD owner.** A failed `ownerReferences` read made the "Owned by … manual edits
   may be reconciled away" warning silently disappear — the one line saying the change
@@ -31,6 +31,10 @@ answer instead of UNKNOWN. A failed read now flags UNKNOWN and the run exits 4 w
 29 new test assertions — a negative test per lookup, plus controls that must not raise
 a false alarm (no ownerReference; an Application with resources whose sync read would
 fail); 18 of them fail against the previous script.
+
+Also fixes the 3 pre-existing shellcheck SC2337 warnings: `printf … | grep -q` under
+`pipefail` became `grep -q … <<<"$var"`, so `grep` exiting early cannot fail the
+pipeline. No behaviour change; `shellcheck` is now clean.
 
 ### Added — tests and an eval for the guards and fixes that had none
 
