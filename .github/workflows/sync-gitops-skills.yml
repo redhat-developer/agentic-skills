@@ -15,12 +15,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Check out openshift/agentic-skills using the fork's token so we can
       # push a sync branch to rh-gitops-midstream/agentic-skills afterward.
       - name: Checkout upstream (openshift/agentic-skills)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: openshift/agentic-skills
           token: ${{ secrets.SYNC_TOKEN }}
