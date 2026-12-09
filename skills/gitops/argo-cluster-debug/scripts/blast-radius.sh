@@ -206,9 +206,18 @@ case "$KIND" in
     echo
     echo "  Editing this CR makes the operator RESTART the component(s) you changed."
     echo "  Those $n_app Application(s) stop reconciling until the component is back."
-    owner=$($KCTL get argocd "$NAME" -n "$NS" -o jsonpath='{.metadata.ownerReferences[0].kind}/{.metadata.ownerReferences[0].name}' 2>/dev/null)
-    [[ -n "$owner" && "$owner" != "/" ]] && \
-      echo "  Owned by $owner — manual edits here may be reconciled away; change the owner instead."
+    # No ownerReference is normal and prints nothing (jsonpath renders it as "/"). A
+    # FAILED read is different: it used to be discarded with 2>/dev/null, so the
+    # "edits will be reconciled away" warning silently vanished — the one line that
+    # says the change will not stick.
+    if owner=$(try_get "owner of ArgoCD $NAME" get argocds.argoproj.io "$NAME" -n "$NS" \
+                 -o jsonpath='{.metadata.ownerReferences[0].kind}/{.metadata.ownerReferences[0].name}'); then
+      [[ -n "$owner" && "$owner" != "/" ]] && \
+        echo "  Owned by $owner — manual edits here may be reconciled away; change the owner instead."
+    else
+      echo "  Owner: UNKNOWN (the lookup failed above) — if something owns this CR, manual edits"
+      echo "  here may be reconciled away. Check before changing it."
+    fi
     ;;
 
   AppProject)
@@ -281,7 +290,11 @@ case "$KIND" in
     cnt=$(printf '%s\n' "$res" | grep -c . || true)
     fin=$(try_get "finalizers of $NAME" get "$APPS" "$NAME" -n "$NS" -o jsonpath='{.metadata.finalizers[*]}')
     prune=$(try_get "sync policy of $NAME" get "$APPS" "$NAME" -n "$NS" -o jsonpath='{.spec.syncPolicy.automated.prune}')
-    sync=$($KCTL get "$APPS" "$NAME" -n "$NS" -o jsonpath='{.status.sync.status}' 2>/dev/null)
+    # Through try_get like the reads above: a failed read used to print "sync status:
+    # <none>" and then "probably never deployed" — a conclusion drawn from no data.
+    # Now it flags UNKNOWN, and the branch below that prints the verdict only runs
+    # when every read, this one included, succeeded.
+    sync=$(try_get "sync status of $NAME" get "$APPS" "$NAME" -n "$NS" -o jsonpath='{.status.sync.status}')
     if unknown_seen; then
       # Never print a count or a delete verdict built on a failed read.
       echo "  Managed resources: UNKNOWN (a lookup failed above)"
@@ -329,9 +342,23 @@ case "$KIND" in
     fi
     cnt=$(try_get "cluster-wide Rollout list" get rollouts.argoproj.io -A --no-headers | grep -c . || true)
     unknown_seen && cnt="UNKNOWN (the lookup failed above)"
-    scoped=$($KCTL get rolloutmanager "$NAME" ${NS:+-n "$NS"} -o jsonpath='{.spec.namespaceScoped}' 2>/dev/null)
+    # With a namespace the object was just confirmed to exist, so a failed read is a
+    # real failure: flag UNKNOWN rather than print the default, which used to present
+    # "watches ALL namespaces" as fact. Without a namespace nothing confirmed the
+    # object exists, so the read keeps its previous best-effort behaviour.
+    if [[ -n "$NS" ]]; then
+      if scoped=$(try_get "namespaceScoped of RolloutManager $NAME" get rolloutmanagers.argoproj.io "$NAME" -n "$NS" \
+                    -o jsonpath='{.spec.namespaceScoped}'); then
+        scoped_line="${scoped:-false (default) — controller watches ALL namespaces}"
+      else
+        scoped_line="UNKNOWN (the lookup failed above)"
+      fi
+    else
+      scoped=$($KCTL get rolloutmanager "$NAME" -o jsonpath='{.spec.namespaceScoped}' 2>/dev/null)
+      scoped_line="${scoped:-false (default) — controller watches ALL namespaces}"
+    fi
     echo "  Rollouts on the cluster: $cnt"
-    echo "  namespaceScoped: ${scoped:-false (default) — controller watches ALL namespaces}"
+    echo "  namespaceScoped: $scoped_line"
     echo
     echo "  Changing this restarts the rollouts controller; in-flight Rollouts pause until"
     echo "  it is back. Flipping namespaceScoped silently STOPS watching Rollouts outside"

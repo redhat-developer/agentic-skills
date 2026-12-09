@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed — `blast-radius.sh` still discarded three failed lookups
+
+Three reads bypassed `try_get` with `2>/dev/null`, so a failure rendered as a normal
+answer instead of UNKNOWN. All three now flag UNKNOWN and the run exits 4 with the
+"lookups FAILED" footer.
+
+- **ArgoCD owner.** A failed `ownerReferences` read made the "Owned by … manual edits
+  may be reconciled away" warning silently disappear — the one line saying the change
+  will not stick. It now prints `Owner: UNKNOWN`. An object with no ownerReference is
+  still normal and prints nothing.
+- **Application sync status.** A failed read printed `sync status: <none>` and then
+  "probably never deployed", a conclusion drawn from no data. That verdict now only
+  prints when the status was actually read and is not `Synced`.
+- **RolloutManager `namespaceScoped`.** A failed read showed the default, "controller
+  watches ALL namespaces", as fact. It now shows UNKNOWN. Without a namespace argument
+  the read keeps its previous best-effort behaviour, since nothing has confirmed the
+  object exists.
+
+16 new test assertions (one negative test per lookup, plus a no-ownerReference control
+that must not raise a false alarm); 10 of them fail against the previous script.
+
 ### Added — tests and an eval for the guards and fixes that had none
 
 - **Eval 24 (`argo-cluster-debug`): removing an Application while keeping its workload.**
