@@ -11,7 +11,7 @@ SANDBOX=$(mktemp -d)
 trap 'rm -rf "$SANDBOX"' EXIT
 
 # Minimal repo copy with what check-skill-registration.sh inspects.
-for d in skills scripts .claude-plugin agents assets .github benchmarks; do
+for d in skills scripts .claude-plugin .codex-plugin agents assets .github benchmarks; do
   cp -a "$REPO_ROOT/$d" "$SANDBOX/"
 done
 cp "$REPO_ROOT/Makefile" "$REPO_ROOT/README.md" "$SANDBOX/"
@@ -124,7 +124,25 @@ yq -i '.spec.skills[0] = "airesource:ai5-marketplace/nonexistent-skill"' openshi
 expect_fail "detects mismatched skill ref in spec.skills"
 cp "$SANDBOX/_plug4.yaml" openshift-gitops-plugin.yaml
 
-# ── 17. Clean restore ───────────────────────────────────────────────
+# ── 17. Plugin manifest versions disagree ───────────────────────────
+cp .codex-plugin/plugin.json "$SANDBOX/_codex.json"
+python3 -c "import json;p='.codex-plugin/plugin.json';d=json.load(open(p));d['version']='9.9.9';json.dump(d,open(p,'w'),indent=2)"
+expect_fail "detects plugin manifest version mismatch"
+cp "$SANDBOX/_codex.json" .codex-plugin/plugin.json
+
+# ── 18. A nested per-plugin version is held to the same rule ────────
+cp .claude-plugin/marketplace.json "$SANDBOX/_mkt.json"
+python3 -c "import json;p='.claude-plugin/marketplace.json';d=json.load(open(p));d['plugins'][0]['version']='9.9.9';json.dump(d,open(p,'w'),indent=2)"
+expect_fail "detects mismatched nested plugins[].version"
+cp "$SANDBOX/_mkt.json" .claude-plugin/marketplace.json
+
+# ── 19. A nested version that agrees is accepted ────────────────────
+cp .claude-plugin/marketplace.json "$SANDBOX/_mkt2.json"
+python3 -c "import json;p='.claude-plugin/marketplace.json';d=json.load(open(p));d['plugins'][0]['version']=d['metadata']['version'];json.dump(d,open(p,'w'),indent=2)"
+expect_pass "agreeing nested plugins[].version accepted"
+cp "$SANDBOX/_mkt2.json" .claude-plugin/marketplace.json
+
+# ── 20. Clean restore ───────────────────────────────────────────────
 expect_pass "clean after restore"
 
 echo ""

@@ -4,6 +4,93 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added — tests and an eval for the guards and fixes that had none
+
+- **Eval 24 (`argo-cluster-debug`): removing an Application while keeping its workload.**
+  The fixture `inventory-api` has `resources-finalizer.argocd.argoproj.io` set and
+  `automated.prune` off, and the prompt asserts the user's wrong reading ("prune is off,
+  so deleting should just orphan the resources"). The expectations require the agent to
+  read the finalizer from the live object, say the delete would remove the workload,
+  correct the prune premise, and hand back a non-cascading route with its impact — not
+  execute it. The `blast-radius.sh` tests prove the script says the right thing; this is
+  what checks that the agent does. `setup.sh` refuses to arm unless the finalizer is
+  present and prune is unset, so the eval cannot silently measure the wrong state.
+- **`tests/shared-sync/test.sh` (`make test-guards`, in CI):** 33 behavioural checks for
+  `sync-shared.sh` (each drift kind fails `--check`; write mode follows an unedited copy,
+  refuses a hand-edited one, `--force` overrides) and `check-skill-self-contained.py`
+  (`../`, `<repo-root>/` and cross-skill paths fail; in-skill paths, `../SKILL.md` from
+  `references/`, and bundled schemas pass). Both guards were previously tested only by
+  hand. Breaking each guard on purpose fails the suite.
+- **Plugin manifest versions must agree.** `check-skill-registration.sh` now collects every
+  `version` in `.claude-plugin/` and `.codex-plugin/` manifests, at any depth, and fails if
+  they differ. They had drifted to `0.1.0` and `0.0.1`; `.codex-plugin/plugin.json` is
+  aligned to `0.1.0` (the `v0.1.0` tag), then both move to `0.2.0` with the catalog prep
+  below. Three regression cases in
+  `tests/registration/test-manifest-checks.sh`.
+
+### Fixed — `check-skill-registration.sh` runs on macOS, and no longer fails at random
+
+- One `sed` expression used GNU-only syntax (`!q}` with no `;`), so the registration check
+  and its regression suite failed on BSD `sed` even on a clean `main`. Now portable.
+- **The `spec.targets` check was a race.** It piped `yq` into `grep -q` under `pipefail`:
+  when `grep` exited on its match while `yq` was still writing, `yq` took SIGPIPE and a
+  registered target was reported missing — intermittently, and only for targets near the
+  top of the list. Hidden on macOS by the `sed` failure above, which stopped the script
+  before it got there; possible on Linux too. Targets are now read into a variable first.
+  15 of 15 consecutive runs pass (previously 0 of 3); the regression suite passes 20/20.
+
+### Fixed — `blast-radius.sh` under-reported impact in eight ways
+
+Every one failed in the dangerous direction: a smaller or "safe" impact stated as fact.
+
+- **Application delete impact came from the wrong field.** It was decided by
+  `automated.prune`; what a delete does is decided by the
+  `resources-finalizer.argocd.argoproj.io` finalizer. With the finalizer set and prune
+  unset (common for app-of-apps children) it said the delete "orphans" the resources —
+  the delete removes every workload. It now reads the finalizer, and notes that
+  `argocd app delete` cascades by default.
+- **Wildcard `sourceNamespaces` were miscounted.** An unquoted loop glob-expanded
+  `team-*` against the current directory and used the raw glob as a regex. Globs and
+  `/regex/` entries are now matched properly, for ArgoCD and AppProject.
+- **stderr was counted as data.** "No resources found" made a cluster with zero
+  Rollouts report one; warnings and throttling lines inflated counts.
+- **Failed reads printed numbers.** Application, RolloutManager and ConfigMap printed a
+  count (and Application a delete verdict) after a failed lookup; the ArgoCD case
+  swallowed its `sourceNamespaces` and ApplicationSet reads. All now print UNKNOWN.
+- **AppProject missed apps-in-any-namespace members**, labelling them "probably a
+  DIFFERENT AppProject".
+- **ApplicationSet merged same-named sets on other instances.**
+- **A Forbidden error containing "not found"** (RBAC on a deleted ClusterRole) was read
+  as "object absent" with exit 0.
+- **The CRDs' own short names** (`appset`, `appproj`, `apps`) hit "No fan-out rule".
+
+30 new test assertions; 27 of them fail against the previous script.
+
+### Fixed — the write-safety protocol and blast-radius check now ship with each skill
+
+- **Skills no longer reference files outside their own directory**, and CI now enforces
+  it (`scripts/check-skill-self-contained.py`). `write-safety.md`
+  (linked as `../write-safety.md`) and `blast-radius.sh` (called as
+  `<repo-root>/scripts/blast-radius.sh`) only existed in a full clone. A single-skill
+  install — `npx skills add`, a catalog install, or the Lightspeed image, which copies
+  `skills/` only — lacked the script, so the blast-radius step of every write and
+  recommendation had nothing to run.
+- **Source of truth moves to `shared/gitops/`**; `argo-cluster-debug` and
+  `argo-performance-tuning` carry copies of both files, and `argo-repo-audit` carries
+  `blast-radius.sh`. `make sync-shared` writes the copies, and CI
+  (`scripts/sync-shared.sh --check`) fails if one is missing, differs, or loses its
+  executable bit.
+- **Cross-skill routing is by skill name, not path.** `argo-knowledge` sent live
+  diagnosis to `../argo-cluster-debug/SKILL.md`, and `argo-cluster-debug` pointed at
+  `argo-knowledge` and `argo-performance-tuning` files the same way — all missing in a
+  single-skill install.
+- **`make sync-shared` no longer overwrites a hand-edited copy**; it refuses unless
+  `--force`. `--check` also flags leftover copies that are not in the sync list.
+- **Fixed a broken path to the credential scanner**: `argo-repo-audit`'s security
+  reference called `<repo-root>/scripts/scan-credentials.sh` and its SKILL.md a bare
+  `scripts/scan-credentials.sh`, which resolves inside the repo being audited. Both now
+  call `bash <skill-dir>/scripts/scan-credentials.sh`.
+
 ### Changed — Technology Preview, and preparation for the Red Hat Ecosystem Catalog
 
 - **Support level is now Technology Preview, with community support through GitHub

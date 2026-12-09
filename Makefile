@@ -12,7 +12,7 @@ ROLLOUTS_MANAGER_VERSION := v0.10.0
 IMAGE_UPDATER_VERSION := v1.3.1
 ROLLOUTS_VERSION := v1.8.2
 
-.PHONY: help check-numbers baseline with-skill grade hooks hooks-uninstall scan-secrets history history-check download-schemas clean-schemas test-discover test-validate test-release test-registration test-registration-regression test-expectations test-blast-radius score score-json score-compare eval eval-knowledge eval-repo-audit eval-cluster-debug eval-performance-tuning
+.PHONY: help check-numbers baseline with-skill grade hooks hooks-uninstall scan-secrets history history-check download-schemas clean-schemas test-discover test-validate test-release test-registration test-registration-regression test-expectations test-blast-radius sync-shared test-shared-sync test-self-contained test-guards score score-json score-compare eval eval-knowledge eval-repo-audit eval-cluster-debug eval-performance-tuning
 
 # Fetch a CRD schema from an arbitrary URL, selecting the STORAGE version rather than
 # versions[0] — the ArgoCD CR serves both v1alpha1 and v1beta1 and we want v1beta1.
@@ -106,8 +106,20 @@ test-expectations: ## Validate eval expectations' field paths against the Argo C
 test-release: ## Verify release packaging produces correct archives for nested skills
 	@bash tests/release/test-packaging.sh
 
-test-blast-radius: ## Behavioural tests for scripts/blast-radius.sh (stubbed oc, no cluster needed)
+test-blast-radius: ## Behavioural tests for shared/gitops/blast-radius.sh (stubbed oc, no cluster needed)
 	@bash tests/blast-radius/test.sh
+
+sync-shared: ## Copy shared/ files into the skills that use them
+	@bash scripts/sync-shared.sh
+
+test-shared-sync: ## Fail if a skill's copy of a shared/ file is missing or has drifted
+	@bash scripts/sync-shared.sh --check
+
+test-self-contained: ## Fail if a skill references a file outside its own directory
+	@python3 scripts/check-skill-self-contained.py
+
+test-guards: ## Behavioural tests for sync-shared.sh and check-skill-self-contained.py
+	@bash tests/shared-sync/test.sh
 
 test-registration: ## Check every skill is registered in manifests, agent, Makefile, banner, docs
 	@bash scripts/check-skill-registration.sh

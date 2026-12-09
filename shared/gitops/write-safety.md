@@ -1,10 +1,13 @@
 # Write safety protocol
 
-**Shared protocol, not a skill.** Imported by `argo-cluster-debug` and
-`argo-performance-tuning`. It is a file rather than a directory on purpose: every skill
-enumerator in this repo matches `skills/<product>/<skill>/` as a *directory*
-(`scripts/check-skill-registration.sh`, `ci.yml`, `release.yml`), so a directory here
-would be treated as an unregistered skill and fail CI.
+**Shared protocol, not a skill.** Followed by `argo-cluster-debug` and
+`argo-performance-tuning`; each carries this file as `references/write-safety.md`, and
+that copy is authoritative for the skill it ships in. `<skill-dir>` below is the
+directory containing that skill's `SKILL.md` — not the user's project or working
+directory.
+
+<!-- Maintainers: the source is shared/gitops/write-safety.md in the agentic-skills
+repository. Edit it there and run `make sync-shared`; CI fails if a copy drifts. -->
 
 **Every write follows: Generate → Preview → Blast radius → Confirm → Verify.** Preview
 shows what changes on the object; blast radius shows who else is affected. Those are
@@ -68,7 +71,7 @@ every Application on the instance depends on.
 Compute it, and show the result before asking to confirm:
 
 ```bash
-<repo-root>/scripts/blast-radius.sh <kind> <name> [namespace]
+bash <skill-dir>/scripts/blast-radius.sh <kind> <name> [namespace]
 ```
 
 Handles `ArgoCD`, `AppProject`, `ApplicationSet`, `Application`, `RolloutManager` and the
@@ -101,6 +104,9 @@ confirm deletion."*
 **After every applied change, check it took effect and show the output.** An apply
 returning `configured` means the API accepted the object — not that the operator
 reconciled it, the pods rolled, or the thing you wanted is true.
+
+`$KCTL` is the CLI the skill selected (`oc` or `kubectl`) and `$NS` the Argo CD instance
+namespace. Shell calls may start fresh, so set both before running these.
 
 | Operation | Verify with |
 |---|---|

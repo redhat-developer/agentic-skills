@@ -76,7 +76,7 @@ Installing, configuring or upgrading Argo CD is the OpenShift GitOps Operator's 
 an agent's. Creating Applications, ApplicationSets, AppProjects or notification config is
 desired state and belongs in Git — generate the manifest and hand it back to commit.
 
-Writes follow the shared protocol in `skills/gitops/write-safety.md`: Generate, Preview,
+Writes follow the shared write-safety protocol (each writing skill's `references/write-safety.md`): Generate, Preview,
 Blast radius, Confirm, Verify. Destructive operations require the typed resource name.
 
 Examples:
@@ -93,8 +93,8 @@ ask how to tune, scale, or speed up reconciliation — apply the **argo-performa
 skill workflows.
 
 This skill diagnoses the bottleneck (repo-server, controller concurrency, sharding, Git
-rate-limiting) before changing anything, then follows the shared write protocol in
-`skills/gitops/write-safety.md` to apply the fix.
+rate-limiting) before changing anything, then follows the shared write protocol in its
+`references/write-safety.md` to apply the fix.
 
 Examples:
 - "The Argo CD UI is sluggish with 2,000 applications"

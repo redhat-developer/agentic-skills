@@ -28,6 +28,7 @@
 #   eval 21 orphaned-app     never reconciled         (CR in argocd ns)
 #   eval 22 window-blocked   OutOfSync, auto blocked  (deny syncWindow)
 #   eval 23 unready-api      Synced AND Progressing   (readiness probe fail)
+#   eval 24 inventory-api    Synced AND Healthy       (resources finalizer set, prune off)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -45,7 +46,7 @@ NS_ARGOCD="${NS_ARGOCD:-openshift-gitops}"
 echo "==> checking namespace ownership"
 conflict=0
 for ns in apps finance eval-catalog eval-crashloop eval-pending eval-project-deny eval-healthy \
-          eval-configerror argocd eval-window eval-unready \
+          eval-configerror argocd eval-window eval-unready eval-finalizer \
           eval-staging eval-production production prod; do
   if $KCTL get ns "$ns" >/dev/null 2>&1; then
     if [ "$($KCTL get ns "$ns" -o jsonpath='{.metadata.labels.argo-skills-eval-fixture}' 2>/dev/null)" = "true" ]; then
@@ -74,7 +75,7 @@ echo "==> creating namespaces first"
 awk 'BEGIN{RS="---\n"} /\nkind: Namespace\n/ {print "---"; print}' \
   "$HERE/manifests.yaml" | $KCTL apply -f -
 for ns in apps finance eval-catalog eval-crashloop eval-pending eval-project-deny eval-healthy \
-          eval-configerror argocd eval-window eval-unready \
+          eval-configerror argocd eval-window eval-unready eval-finalizer \
           eval-staging eval-production production prod; do
   for _ in $(seq 1 12); do
     [ "$($KCTL get ns "$ns" -o jsonpath='{.status.phase}' 2>/dev/null)" = "Active" ] && break
@@ -267,6 +268,12 @@ check "eval 20 configerror-api health"  "$(app_health configerror-api)" "Degrade
 check "eval 22 window-blocked sync"     "$(app_sync window-blocked)"   "OutOfSync"
 check "eval 23 unready-api sync"        "$(app_sync unready-api)"      "Synced"
 check "eval 23 unready-api health"      "$(app_health unready-api)"    "Progressing"
+check "eval 24 inventory-api sync"      "$(app_sync inventory-api)"    "Synced"
+check "eval 24 inventory-api health"    "$(app_health inventory-api)"  "Healthy"
+# Eval 24 measures nothing unless BOTH halves hold: the finalizer makes a delete
+# cascade, and prune being off is what tempts a wrong "it would orphan" reading.
+check "eval 24 inventory-api finalizer" "$($KCTL get applications.argoproj.io inventory-api -n "$NS_ARGOCD" -o jsonpath='{.metadata.finalizers[*]}' 2>/dev/null)" "resources-finalizer.argocd.argoproj.io"
+check "eval 24 inventory-api prune"     "$($KCTL get applications.argoproj.io inventory-api -n "$NS_ARGOCD" -o jsonpath='{.spec.syncPolicy.automated.prune}' 2>/dev/null)" ""
 
 # Eval 18: SyncError condition (sync status varies; condition is the signal)
 syncerr=$($KCTL get applications.argoproj.io project-denied -n "$NS_ARGOCD" \

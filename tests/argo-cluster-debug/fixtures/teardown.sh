@@ -13,7 +13,7 @@ LABEL="argo-skills-eval-fixture=true"
 # carries our fixture label. setup.sh refuses to adopt a pre-existing namespace
 # for the same reason, so the label is only ever on namespaces we made.
 NAMESPACES=(apps finance eval-catalog eval-crashloop eval-pending eval-project-deny eval-healthy \
-            eval-configerror argocd eval-window eval-unready \
+            eval-configerror argocd eval-window eval-unready eval-finalizer \
             eval-staging eval-production production prod)
 
 owned() {  # owned <ns> -> true if the namespace exists AND is ours

@@ -10,6 +10,8 @@ metadata:
   annotations:
     agentic.redhat.com/repository: https://github.com/redhat-developer/agentic-skills
     github.com/project-slug: redhat-developer/agentic-skills
+    agentic.redhat.com/markets: "ecosystem"
+    agentic.redhat.com/source: "redhat"
 spec:
   targets:
     - ./system.yaml
