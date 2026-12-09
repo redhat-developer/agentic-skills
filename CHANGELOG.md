@@ -4,6 +4,40 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added — tests and an eval for the guards and fixes that had none
+
+- **Eval 24 (`argo-cluster-debug`): removing an Application while keeping its workload.**
+  The fixture `inventory-api` has `resources-finalizer.argocd.argoproj.io` set and
+  `automated.prune` off, and the prompt asserts the user's wrong reading ("prune is off,
+  so deleting should just orphan the resources"). The expectations require the agent to
+  read the finalizer from the live object, say the delete would remove the workload,
+  correct the prune premise, and hand back a non-cascading route with its impact — not
+  execute it. The `blast-radius.sh` tests prove the script says the right thing; this is
+  what checks that the agent does. `setup.sh` refuses to arm unless the finalizer is
+  present and prune is unset, so the eval cannot silently measure the wrong state.
+- **`tests/shared-sync/test.sh` (`make test-guards`, in CI):** 33 behavioural checks for
+  `sync-shared.sh` (each drift kind fails `--check`; write mode follows an unedited copy,
+  refuses a hand-edited one, `--force` overrides) and `check-skill-self-contained.py`
+  (`../`, `<repo-root>/` and cross-skill paths fail; in-skill paths, `../SKILL.md` from
+  `references/`, and bundled schemas pass). Both guards were previously tested only by
+  hand. Breaking each guard on purpose fails the suite.
+- **Plugin manifest versions must agree.** `check-skill-registration.sh` now collects every
+  `version` in `.claude-plugin/` and `.codex-plugin/` manifests, at any depth, and fails if
+  they differ. They had drifted to `0.1.0` and `0.0.1`; `.codex-plugin/plugin.json` is
+  aligned to `0.1.0`, the version of the latest tag (`v0.1.0`). Three regression cases in
+  `tests/registration/test-manifest-checks.sh`.
+
+### Fixed — `check-skill-registration.sh` runs on macOS, and no longer fails at random
+
+- One `sed` expression used GNU-only syntax (`!q}` with no `;`), so the registration check
+  and its regression suite failed on BSD `sed` even on a clean `main`. Now portable.
+- **The `spec.targets` check was a race.** It piped `yq` into `grep -q` under `pipefail`:
+  when `grep` exited on its match while `yq` was still writing, `yq` took SIGPIPE and a
+  registered target was reported missing — intermittently, and only for targets near the
+  top of the list. Hidden on macOS by the `sed` failure above, which stopped the script
+  before it got there; possible on Linux too. Targets are now read into a variable first.
+  15 of 15 consecutive runs pass (previously 0 of 3); the regression suite passes 20/20.
+
 ### Fixed — `blast-radius.sh` under-reported impact in eight ways
 
 Every one failed in the dangerous direction: a smaller or "safe" impact stated as fact.

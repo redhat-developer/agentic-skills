@@ -20,5 +20,5 @@
   "name": "openshift-gitops",
   "repository": "https://github.com/redhat-developer/agentic-skills",
   "skills": "./skills/",
-  "version": "0.0.1"
+  "version": "0.1.0"
 }

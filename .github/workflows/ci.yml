@@ -76,6 +76,9 @@ jobs:
       - name: Skills are self-contained (no paths outside the skill directory)
         run: python3 scripts/check-skill-self-contained.py
 
+      - name: Shared-file and self-contained guards fail when they should
+        run: bash tests/shared-sync/test.sh
+
       - name: Validate eval expectations against CRD schemas
         run: bash scripts/check-eval-expectations.sh
 
