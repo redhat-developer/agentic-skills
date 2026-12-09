@@ -25,7 +25,7 @@ sluggish instance to multi-cluster, thousands-of-Applications deployments.
 This skill complements `argo-cluster-debug`, which diagnoses *broken* resources and owns
 Argo Rollouts runtime control. It owns the "it works but it's slow / resource-hungry /
 falling over at scale" problem space, and follows the shared write protocol in
-[`../write-safety.md`](../write-safety.md) — **Generate → Preview → Blast radius →
+[`references/write-safety.md`](references/write-safety.md) — **Generate → Preview → Blast radius →
 Confirm → Verify** — for any change that touches a live cluster.
 
 ## How This Skill Works
@@ -189,8 +189,10 @@ on that instance stops reconciling until it is back — a one-field diff hides t
 entirely. Compute the affected set and show it before asking to confirm:
 
 ```bash
-<repo-root>/scripts/blast-radius.sh ArgoCD <name> <namespace>
+bash <skill-dir>/scripts/blast-radius.sh ArgoCD <name> <namespace>
 ```
+
+`<skill-dir>` is the directory containing this `SKILL.md`, not the user's working directory.
 
 `spec.resourceExclusions` and `resourceTrackingMethod` are the widest of these: they
 change what **every** Application on the instance tracks.
@@ -202,8 +204,8 @@ create the very problem being reported.
 
 
 Every change that touches the live cluster follows the shared protocol in
-[`../write-safety.md`](../write-safety.md). The steps below are that protocol applied to
-tuning changes; the shared file is authoritative, including the blast-radius and verify
+[`references/write-safety.md`](references/write-safety.md). The steps below are that protocol applied to
+tuning changes; that file is authoritative, including the blast-radius and verify
 steps and the typed-name requirement for destructive operations:
 
 1. **Generate** — produce the exact YAML patch or env var change, in a fenced code block. For

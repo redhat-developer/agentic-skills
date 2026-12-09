@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Behavioural tests for scripts/blast-radius.sh, run against a stubbed `oc`
+# Behavioural tests for shared/gitops/blast-radius.sh, run against a stubbed `oc`
 # so they need no cluster and can run in CI.
 #
 # The cases that matter are the NEGATIVE ones. Every bug this script has had
@@ -15,7 +15,7 @@ set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
-SCRIPT="$ROOT/scripts/blast-radius.sh"
+SCRIPT="$ROOT/shared/gitops/blast-radius.sh"
 STUB="$(mktemp -d)"; trap 'rm -rf "$STUB"' EXIT
 cp "$HERE/fake-oc" "$STUB/oc"; chmod +x "$STUB/oc"
 cp "$HERE/fake-oc" "$STUB/kubectl"; chmod +x "$STUB/kubectl"

@@ -18,6 +18,10 @@
 #             4 = a lookup failed, so the radius is UNKNOWN rather than zero.
 # Never non-zero merely because the blast radius is large — callers display, they do
 # not gate on it.
+#
+# Source of truth: shared/gitops/blast-radius.sh. Each skill that uses it carries an
+# identical copy in its own scripts/ so it ships with the skill however it is
+# installed. Edit the shared file and run `make sync-shared`; CI fails on drift.
 set -uo pipefail
 
 KCTL="$(command -v oc >/dev/null 2>&1 && echo oc || echo kubectl)"

@@ -185,7 +185,10 @@ failed that expectation. The content was there; the adherence was not.
 So where correctness matters, prefer in this order:
 
 1. **A script** the skill invokes (`scripts/`). Deterministic and testable — see
-   `skills/gitops/argo-repo-audit/scripts/validate.sh` or `scripts/blast-radius.sh`.
+   `skills/gitops/argo-repo-audit/scripts/validate.sh` or `shared/gitops/blast-radius.sh`.
+   Keep the script inside the skill's own directory — a skill is installed on its own, so
+   a path outside it does not exist for most users. If several skills need the same
+   script, put the source in `shared/` and register it in `scripts/sync-shared.sh`.
 2. **An eval expectation** that fails when the step is skipped. This is what makes
    adherence visible at all.
 3. **Prose**, for everything else.

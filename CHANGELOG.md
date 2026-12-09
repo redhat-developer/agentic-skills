@@ -4,6 +4,31 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed — the write-safety protocol and blast-radius check now ship with each skill
+
+- **Skills no longer reference files outside their own directory**, and CI now enforces
+  it (`scripts/check-skill-self-contained.py`). `write-safety.md`
+  (linked as `../write-safety.md`) and `blast-radius.sh` (called as
+  `<repo-root>/scripts/blast-radius.sh`) only existed in a full clone. A single-skill
+  install — `npx skills add`, a catalog install, or the Lightspeed image, which copies
+  `skills/` only — lacked the script, so the blast-radius step of every write and
+  recommendation had nothing to run.
+- **Source of truth moves to `shared/gitops/`**; `argo-cluster-debug` and
+  `argo-performance-tuning` carry copies of both files, and `argo-repo-audit` carries
+  `blast-radius.sh`. `make sync-shared` writes the copies, and CI
+  (`scripts/sync-shared.sh --check`) fails if one is missing, differs, or loses its
+  executable bit.
+- **Cross-skill routing is by skill name, not path.** `argo-knowledge` sent live
+  diagnosis to `../argo-cluster-debug/SKILL.md`, and `argo-cluster-debug` pointed at
+  `argo-knowledge` and `argo-performance-tuning` files the same way — all missing in a
+  single-skill install.
+- **`make sync-shared` no longer overwrites a hand-edited copy**; it refuses unless
+  `--force`. `--check` also flags leftover copies that are not in the sync list.
+- **Fixed a broken path to the credential scanner**: `argo-repo-audit`'s security
+  reference called `<repo-root>/scripts/scan-credentials.sh` and its SKILL.md a bare
+  `scripts/scan-credentials.sh`, which resolves inside the repo being audited. Both now
+  call `bash <skill-dir>/scripts/scan-credentials.sh`.
+
 ### Changed — the Argo skill set is reorganised around one principle
 
 **Read the world, recommend the change, let Git carry it.** What remains either analyses

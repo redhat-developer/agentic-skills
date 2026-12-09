@@ -12,6 +12,8 @@ skills/{skill-name}/
 ├── references/                       # On-demand reference docs (checklists, API summaries)
 ├── assets/schemas/                   # Bundled OpenAPI schemas for Argo CRDs
 └── evals/evals.json                  # Evaluation scenarios with expected behavior
+shared/{product}/                     # Files several skills use (write-safety.md, blast-radius.sh) —
+                                      #   edit here, then `make sync-shared` copies them into each skill
 tests/{skill-name}/                   # Test fixtures for offline evaluation
 .claude-plugin/marketplace.json       # Skill registry for distribution
 Makefile                              # Schema downloads and test targets
@@ -22,6 +24,11 @@ Makefile                              # Schema downloads and test targets
 1. Read the skill's `SKILL.md` to understand its workflow and allowed tools
 2. Read all files in `references/` and `scripts/` before making changes
 3. Keep `SKILL.md` under ~15KB — heavy reference material belongs in `references/`
+4. A skill must not reference files outside its own directory — it is installed on its own.
+   To route to another skill, hand off by skill **name** ("the `argo-cluster-debug`
+   skill"), never by path. For a file several skills need, put the source in `shared/`
+   and add it to `scripts/sync-shared.sh`. CI enforces both
+   (`make test-self-contained`, `make test-shared-sync`)
 
 ## Running Skill Evals
 
