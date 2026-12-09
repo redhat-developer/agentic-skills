@@ -63,7 +63,7 @@ for path in $SKILL_PATHS; do
       # takes SIGPIPE, and the pipeline fails — reporting a registered target as
       # missing, intermittently, and only for targets near the top of the list.
       targets=$(yq ".spec.targets[]" catalog-info.yaml 2>/dev/null || true)
-      if ! printf '%s\n' "$targets" | grep -qxF "./$manifest"; then
+      if ! grep -qxF "./$manifest" <<<"$targets"; then
         note "catalog-info.yaml spec.targets missing ./$manifest"
       fi
     fi
