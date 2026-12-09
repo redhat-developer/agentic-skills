@@ -16,17 +16,21 @@ answer instead of UNKNOWN. A failed read now flags UNKNOWN and the run exits 4 w
   still normal and prints nothing.
 - **Application sync status.** A failed read printed `sync status: <none>` and then
   "probably never deployed", a conclusion drawn from no data. It now prints
-  `sync status: UNKNOWN` and no verdict. Sync status is read only for an Application
-  with no recorded resources, the one case that uses it, so a failed sync read can no
-  longer hide the resource count or delete verdict of an Application that has resources.
+  `sync status: UNKNOWN` and no verdict. The delete verdict and the automated-prune
+  line are withheld too, replaced by `Delete impact: UNKNOWN`: with zero resources,
+  sync status is what separates "manages nothing" from "never deployed", so a verdict
+  over "0 resource(s)" would rest on the missing fact. Sync status is read only for an
+  Application with no recorded resources, the one case that uses it, so a failed sync
+  read can no longer hide the resource count or delete verdict of an Application that
+  has resources.
 - **RolloutManager `namespaceScoped`.** A failed read showed the default, "controller
   watches ALL namespaces", as fact. It now shows UNKNOWN. Without a namespace argument
   nothing confirms the object exists, so the field is no longer read at all: the output
   says `not checked (no namespace given)` and claims no default.
 
-22 new test assertions — a negative test per lookup, plus controls that must not raise
+29 new test assertions — a negative test per lookup, plus controls that must not raise
 a false alarm (no ownerReference; an Application with resources whose sync read would
-fail); 12 of them fail against the previous script.
+fail); 18 of them fail against the previous script.
 
 ### Added — tests and an eval for the guards and fixes that had none
 

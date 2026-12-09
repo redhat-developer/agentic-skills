@@ -295,6 +295,7 @@ case "$KIND" in
       echo "  Managed resources: UNKNOWN (a lookup failed above)"
       echo "  Delete impact    : UNKNOWN — do not tell the user deleting it is safe."
     else
+      sync_unknown=""
       if [[ "$cnt" -eq 0 ]]; then
         # status.resources is empty both when an Application manages nothing and when
         # it has NEVER SYNCED — most often because comparison failed. Those are very
@@ -313,27 +314,36 @@ case "$KIND" in
           fi
         else
           echo "  sync status: UNKNOWN (the lookup failed above)"
+          sync_unknown=1
         fi
       else
         echo "  Managed resources: $cnt"
         printf '%s\n' "$res"
       fi
       echo
-      # What a DELETE does is decided by the resources finalizer, NOT by
-      # automated.prune. An earlier version keyed this off prune and told callers a
-      # delete "orphans" the resources for the common finalizer-set, prune-unset case
-      # (app-of-apps children) — where the delete actually removes every workload.
-      if printf '%s' "$fin" | grep -q 'resources-finalizer.argocd.argoproj.io'; then
-        echo "  Finalizer resources-finalizer.argocd.argoproj.io is set — DELETING this"
-        echo "  Application (kubectl or argocd) deletes all $cnt managed resource(s) above."
+      # With zero resources the sync status is what tells "manages nothing" from "never
+      # deployed". If it could not be read, a delete verdict over "0 resource(s)" would
+      # state a harmless-looking impact that rests on the missing fact — so say UNKNOWN,
+      # as the failure path above does.
+      if [[ -z ${sync_unknown:-} ]]; then
+        # What a DELETE does is decided by the resources finalizer, NOT by
+        # automated.prune. An earlier version keyed this off prune and told callers a
+        # delete "orphans" the resources for the common finalizer-set, prune-unset case
+        # (app-of-apps children) — where the delete actually removes every workload.
+        if printf '%s' "$fin" | grep -q 'resources-finalizer.argocd.argoproj.io'; then
+          echo "  Finalizer resources-finalizer.argocd.argoproj.io is set — DELETING this"
+          echo "  Application (kubectl or argocd) deletes all $cnt managed resource(s) above."
+        else
+          echo "  No resources finalizer: \`kubectl delete\` orphans the $cnt resource(s) — they keep"
+          echo "  running, unmanaged. But \`argocd app delete\` cascades by default (it adds the"
+          echo "  finalizer) and deletes them all unless run with --cascade=false."
+        fi
+        if [[ "$prune" == "true" ]]; then
+          echo "  automated prune: true — separately, resources removed from Git are deleted"
+          echo "  on the next sync."
+        fi
       else
-        echo "  No resources finalizer: \`kubectl delete\` orphans the $cnt resource(s) — they keep"
-        echo "  running, unmanaged. But \`argocd app delete\` cascades by default (it adds the"
-        echo "  finalizer) and deletes them all unless run with --cascade=false."
-      fi
-      if [[ "$prune" == "true" ]]; then
-        echo "  automated prune: true — separately, resources removed from Git are deleted"
-        echo "  on the next sync."
+        echo "  Delete impact    : UNKNOWN — do not tell the user deleting it is safe."
       fi
     fi
     ;;

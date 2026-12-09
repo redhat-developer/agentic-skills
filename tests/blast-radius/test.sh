@@ -209,7 +209,17 @@ out="$(run rbac-sync Application never-synced openshift-gitops)"
 expect_contains "zero resources + failed sync read: UNKNOWN"       "$out" "sync status: UNKNOWN (the lookup failed above)"
 expect_missing  "  ...no 'never deployed'"                         "$out" "never deployed"
 expect_missing  "  ...and no '<none>' presented as a status"       "$out" "sync status: <none>"
+expect_contains "  ...keeps the zero count it did read"            "$out" "Managed resources: 0"
+expect_missing  "  ...no 'orphans the 0' delete verdict"           "$out" "orphans the 0"
+expect_missing  "  ...no prune line"                               "$out" "automated prune"
+expect_contains "  ...delete impact reported as UNKNOWN"           "$out" "Delete impact    : UNKNOWN"
 expect_rc       "  ...and exits 4" "$(rc_of rbac-sync Application never-synced openshift-gitops)" 4
+# The same with the resources finalizer set, where the verdict would have said
+# "deletes all 0" — never-synced alone has no finalizer, so it cannot show that text.
+out="$(run rbac-sync Application never-synced-finalized openshift-gitops)"
+expect_missing  "  ...with a finalizer: no 'deletes all 0' verdict" "$out" "deletes all 0"
+expect_contains "  ...delete impact still UNKNOWN"                 "$out" "Delete impact    : UNKNOWN"
+expect_rc       "  ...and exits 4" "$(rc_of rbac-sync Application never-synced-finalized openshift-gitops)" 4
 # Sync status is only needed when there are no resources. With resources it is not
 # read at all, so a read that WOULD fail cannot hide the count or the delete verdict.
 out="$(run rbac-sync Application web openshift-gitops)"
