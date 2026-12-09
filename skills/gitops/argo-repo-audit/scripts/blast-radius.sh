@@ -118,11 +118,11 @@ exists() {  # exists <resource> <name> [-n ns]
   local out rc
   out="$($KCTL get "$@" -o name 2>&1)"; rc=$?
   [[ $rc -eq 0 ]] && return 0
-  if printf '%s' "$out" | grep -qi 'forbidden'; then
+  if grep -qi 'forbidden' <<<"$out"; then
     die_unknown "could not read $1/$2 — $(printf '%s' "$out" | head -1)"
     return 2
   fi
-  if printf '%s' "$out" | grep -qiE '\(NotFound\)|not found'; then
+  if grep -qiE '\(NotFound\)|not found' <<<"$out"; then
     return 1
   fi
   die_unknown "could not read $1/$2 — $(printf '%s' "$out" | head -1)"
@@ -206,9 +206,18 @@ case "$KIND" in
     echo
     echo "  Editing this CR makes the operator RESTART the component(s) you changed."
     echo "  Those $n_app Application(s) stop reconciling until the component is back."
-    owner=$($KCTL get argocd "$NAME" -n "$NS" -o jsonpath='{.metadata.ownerReferences[0].kind}/{.metadata.ownerReferences[0].name}' 2>/dev/null)
-    [[ -n "$owner" && "$owner" != "/" ]] && \
-      echo "  Owned by $owner — manual edits here may be reconciled away; change the owner instead."
+    # No ownerReference is normal and prints nothing (jsonpath renders it as "/"). A
+    # FAILED read is different: it used to be discarded with 2>/dev/null, so the
+    # "edits will be reconciled away" warning silently vanished — the one line that
+    # says the change will not stick.
+    if owner=$(try_get "owner of ArgoCD $NAME" get argocds.argoproj.io "$NAME" -n "$NS" \
+                 -o jsonpath='{.metadata.ownerReferences[0].kind}/{.metadata.ownerReferences[0].name}'); then
+      [[ -n "$owner" && "$owner" != "/" ]] && \
+        echo "  Owned by $owner — manual edits here may be reconciled away; change the owner instead."
+    else
+      echo "  Owner: UNKNOWN (the lookup failed above) — if something owns this CR, manual edits"
+      echo "  here may be reconciled away. Check before changing it."
+    fi
     ;;
 
   AppProject)
@@ -281,42 +290,60 @@ case "$KIND" in
     cnt=$(printf '%s\n' "$res" | grep -c . || true)
     fin=$(try_get "finalizers of $NAME" get "$APPS" "$NAME" -n "$NS" -o jsonpath='{.metadata.finalizers[*]}')
     prune=$(try_get "sync policy of $NAME" get "$APPS" "$NAME" -n "$NS" -o jsonpath='{.spec.syncPolicy.automated.prune}')
-    sync=$($KCTL get "$APPS" "$NAME" -n "$NS" -o jsonpath='{.status.sync.status}' 2>/dev/null)
     if unknown_seen; then
       # Never print a count or a delete verdict built on a failed read.
       echo "  Managed resources: UNKNOWN (a lookup failed above)"
       echo "  Delete impact    : UNKNOWN — do not tell the user deleting it is safe."
     else
+      sync_unknown=""
       if [[ "$cnt" -eq 0 ]]; then
         # status.resources is empty both when an Application manages nothing and when
         # it has NEVER SYNCED — most often because comparison failed. Those are very
         # different impacts and the raw count cannot tell them apart.
+        #
+        # Sync status is read only here, where it is used: an Application with resources
+        # does not need it, so a failure to read it cannot hide that count or the delete
+        # verdict. Through try_get: a failed read used to print "sync status: <none>" and
+        # then "probably never deployed" — a conclusion drawn from no data.
         echo "  Managed resources: 0"
-        echo "  sync status: ${sync:-<none>}"
-        if [[ "$sync" != "Synced" ]]; then
-          echo "  This Application has no resources recorded AND is not Synced, so the zero"
-          echo "  above probably means it never deployed — not that deleting it is harmless."
+        if sync=$(try_get "sync status of $NAME" get "$APPS" "$NAME" -n "$NS" -o jsonpath='{.status.sync.status}'); then
+          echo "  sync status: ${sync:-<none>}"
+          if [[ "$sync" != "Synced" ]]; then
+            echo "  This Application has no resources recorded AND is not Synced, so the zero"
+            echo "  above probably means it never deployed — not that deleting it is harmless."
+          fi
+        else
+          echo "  sync status: UNKNOWN (the lookup failed above)"
+          sync_unknown=1
         fi
       else
         echo "  Managed resources: $cnt"
         printf '%s\n' "$res"
       fi
       echo
-      # What a DELETE does is decided by the resources finalizer, NOT by
-      # automated.prune. An earlier version keyed this off prune and told callers a
-      # delete "orphans" the resources for the common finalizer-set, prune-unset case
-      # (app-of-apps children) — where the delete actually removes every workload.
-      if printf '%s' "$fin" | grep -q 'resources-finalizer.argocd.argoproj.io'; then
-        echo "  Finalizer resources-finalizer.argocd.argoproj.io is set — DELETING this"
-        echo "  Application (kubectl or argocd) deletes all $cnt managed resource(s) above."
+      # With zero resources the sync status is what tells "manages nothing" from "never
+      # deployed". If it could not be read, a delete verdict over "0 resource(s)" would
+      # state a harmless-looking impact that rests on the missing fact — so say UNKNOWN,
+      # as the failure path above does.
+      if [[ -z ${sync_unknown:-} ]]; then
+        # What a DELETE does is decided by the resources finalizer, NOT by
+        # automated.prune. An earlier version keyed this off prune and told callers a
+        # delete "orphans" the resources for the common finalizer-set, prune-unset case
+        # (app-of-apps children) — where the delete actually removes every workload.
+        if grep -q 'resources-finalizer.argocd.argoproj.io' <<<"$fin"; then
+          echo "  Finalizer resources-finalizer.argocd.argoproj.io is set — DELETING this"
+          echo "  Application (kubectl or argocd) deletes all $cnt managed resource(s) above."
+        else
+          echo "  No resources finalizer: \`kubectl delete\` orphans the $cnt resource(s) — they keep"
+          echo "  running, unmanaged. But \`argocd app delete\` cascades by default (it adds the"
+          echo "  finalizer) and deletes them all unless run with --cascade=false."
+        fi
+        if [[ "$prune" == "true" ]]; then
+          echo "  automated prune: true — separately, resources removed from Git are deleted"
+          echo "  on the next sync."
+        fi
       else
-        echo "  No resources finalizer: \`kubectl delete\` orphans the $cnt resource(s) — they keep"
-        echo "  running, unmanaged. But \`argocd app delete\` cascades by default (it adds the"
-        echo "  finalizer) and deletes them all unless run with --cascade=false."
-      fi
-      if [[ "$prune" == "true" ]]; then
-        echo "  automated prune: true — separately, resources removed from Git are deleted"
-        echo "  on the next sync."
+        echo "  Delete impact    : UNKNOWN — do not tell the user deleting it is safe."
       fi
     fi
     ;;
@@ -329,9 +356,22 @@ case "$KIND" in
     fi
     cnt=$(try_get "cluster-wide Rollout list" get rollouts.argoproj.io -A --no-headers | grep -c . || true)
     unknown_seen && cnt="UNKNOWN (the lookup failed above)"
-    scoped=$($KCTL get rolloutmanager "$NAME" ${NS:+-n "$NS"} -o jsonpath='{.spec.namespaceScoped}' 2>/dev/null)
+    # With a namespace the object was just confirmed to exist, so a failed read is a
+    # real failure: flag UNKNOWN rather than print the default, which used to present
+    # "watches ALL namespaces" as fact. Without a namespace nothing confirmed the object
+    # exists, so it is not read at all — and no default is claimed in its place.
+    if [[ -n "$NS" ]]; then
+      if scoped=$(try_get "namespaceScoped of RolloutManager $NAME" get rolloutmanagers.argoproj.io "$NAME" -n "$NS" \
+                    -o jsonpath='{.spec.namespaceScoped}'); then
+        scoped_line="${scoped:-false (default) — controller watches ALL namespaces}"
+      else
+        scoped_line="UNKNOWN (the lookup failed above)"
+      fi
+    else
+      scoped_line="not checked (no namespace given)"
+    fi
     echo "  Rollouts on the cluster: $cnt"
-    echo "  namespaceScoped: ${scoped:-false (default) — controller watches ALL namespaces}"
+    echo "  namespaceScoped: $scoped_line"
     echo
     echo "  Changing this restarts the rollouts controller; in-flight Rollouts pause until"
     echo "  it is back. Flipping namespaceScoped silently STOPS watching Rollouts outside"

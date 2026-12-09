@@ -15,6 +15,38 @@ remaining occurrences become `grep -q … <<<"$var"`, in `check-skill-registrati
 (#67). No behaviour change: every suite passes, and `scan-credentials.sh` and
 `validate.sh` produce the same output as before on all five audit fixtures.
 
+### Fixed — `blast-radius.sh` still discarded three failed lookups
+
+Three reads bypassed `try_get` with `2>/dev/null`, so a failure rendered as a normal
+answer instead of UNKNOWN. A failed read now flags UNKNOWN and the run exits 4 with the
+"lookups FAILED" footer. No lookup discards its errors any more.
+
+- **ArgoCD owner.** A failed `ownerReferences` read made the "Owned by … manual edits
+  may be reconciled away" warning silently disappear — the one line saying the change
+  will not stick. It now prints `Owner: UNKNOWN`. An object with no ownerReference is
+  still normal and prints nothing.
+- **Application sync status.** A failed read printed `sync status: <none>` and then
+  "probably never deployed", a conclusion drawn from no data. It now prints
+  `sync status: UNKNOWN` and no verdict. The delete verdict and the automated-prune
+  line are withheld too, replaced by `Delete impact: UNKNOWN`: with zero resources,
+  sync status is what separates "manages nothing" from "never deployed", so a verdict
+  over "0 resource(s)" would rest on the missing fact. Sync status is read only for an
+  Application with no recorded resources, the one case that uses it, so a failed sync
+  read can no longer hide the resource count or delete verdict of an Application that
+  has resources.
+- **RolloutManager `namespaceScoped`.** A failed read showed the default, "controller
+  watches ALL namespaces", as fact. It now shows UNKNOWN. Without a namespace argument
+  nothing confirms the object exists, so the field is no longer read at all: the output
+  says `not checked (no namespace given)` and claims no default.
+
+29 new test assertions — a negative test per lookup, plus controls that must not raise
+a false alarm (no ownerReference; an Application with resources whose sync read would
+fail); 18 of them fail against the previous script.
+
+Also fixes the 3 pre-existing shellcheck SC2337 warnings: `printf … | grep -q` under
+`pipefail` became `grep -q … <<<"$var"`, so `grep` exiting early cannot fail the
+pipeline. No behaviour change; `shellcheck` is now clean.
+
 ### Added — tests and an eval for the guards and fixes that had none
 
 - **Eval 24 (`argo-cluster-debug`): removing an Application while keeping its workload.**

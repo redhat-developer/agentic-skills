@@ -187,9 +187,60 @@ out="$(run rbac-notfound AppProject default openshift-gitops)"
 expect_missing  "RBAC 'not found' is not read as absent"           "$out" "No AppProject named"
 expect_rc       "  ...and exits 4" "$(rc_of rbac-notfound AppProject default openshift-gitops)" 4
 
+# --- regression: lookups that bypassed try_get with 2>/dev/null --------------------
+# Each read below used to discard its error, so a failure rendered as a normal
+# answer: no owner warning, "never deployed", or the "watches ALL namespaces"
+# default. Only ONE read fails in each mode, so the flag cannot be raised by
+# another lookup and mask a regression in this one.
+out="$(run rbac-owner ArgoCD openshift-gitops openshift-gitops)"
+expect_contains "failed owner read is UNKNOWN"                     "$out" "Owner: UNKNOWN"
+expect_missing  "  ...does not print an owner"                     "$out" "Owned by"
+expect_missing  "  ...or claim there is none"                      "$out" "no owner"
+expect_contains "  ...and the footer says lookups failed"          "$out" "lookups FAILED"
+expect_rc       "  ...and exits 4" "$(rc_of rbac-owner ArgoCD openshift-gitops openshift-gitops)" 4
+out="$(FAKE_NO_OWNER=1 run ok ArgoCD openshift-gitops openshift-gitops)"
+expect_missing  "no ownerReferences: no 'Owned by' line"           "$out" "Owned by"
+expect_missing  "  ...and no false alarm"                          "$out" "UNKNOWN"
+expect_rc       "  ...and exits 0" "$(FAKE_NO_OWNER=1 rc_of ok ArgoCD openshift-gitops openshift-gitops)" 0
+
+# never-synced is the Application whose zero resources would otherwise trigger
+# the "never deployed" verdict, so it is the one where a failed sync read lied.
+out="$(run rbac-sync Application never-synced openshift-gitops)"
+expect_contains "zero resources + failed sync read: UNKNOWN"       "$out" "sync status: UNKNOWN (the lookup failed above)"
+expect_missing  "  ...no 'never deployed'"                         "$out" "never deployed"
+expect_missing  "  ...and no '<none>' presented as a status"       "$out" "sync status: <none>"
+expect_contains "  ...keeps the zero count it did read"            "$out" "Managed resources: 0"
+expect_missing  "  ...no 'orphans the 0' delete verdict"           "$out" "orphans the 0"
+expect_missing  "  ...no prune line"                               "$out" "automated prune"
+expect_contains "  ...delete impact reported as UNKNOWN"           "$out" "Delete impact    : UNKNOWN"
+expect_rc       "  ...and exits 4" "$(rc_of rbac-sync Application never-synced openshift-gitops)" 4
+# The same with the resources finalizer set, where the verdict would have said
+# "deletes all 0" — never-synced alone has no finalizer, so it cannot show that text.
+out="$(run rbac-sync Application never-synced-finalized openshift-gitops)"
+expect_missing  "  ...with a finalizer: no 'deletes all 0' verdict" "$out" "deletes all 0"
+expect_contains "  ...delete impact still UNKNOWN"                 "$out" "Delete impact    : UNKNOWN"
+expect_rc       "  ...and exits 4" "$(rc_of rbac-sync Application never-synced-finalized openshift-gitops)" 4
+# Sync status is only needed when there are no resources. With resources it is not
+# read at all, so a read that WOULD fail cannot hide the count or the delete verdict.
+out="$(run rbac-sync Application web openshift-gitops)"
+expect_contains "resources present: count shown despite failing sync read" "$out" "Managed resources: 2"
+expect_contains "  ...and the delete verdict"                      "$out" "orphans the 2 resource(s)"
+expect_missing  "  ...nothing UNKNOWN (sync is not read)"          "$out" "UNKNOWN"
+expect_rc       "  ...and exits 0" "$(rc_of rbac-sync Application web openshift-gitops)" 0
+
+out="$(run rbac-scoped RolloutManager rm openshift-gitops)"
+expect_missing  "failed namespaceScoped read: default not shown"   "$out" "watches ALL namespaces"
+expect_contains "  ...reported as UNKNOWN instead"                 "$out" "namespaceScoped: UNKNOWN"
+expect_rc       "  ...and exits 4" "$(rc_of rbac-scoped RolloutManager rm openshift-gitops)" 4
+out="$(run ok RolloutManager rm openshift-gitops)"
+expect_contains "readable unset namespaceScoped still shows the default" "$out" "watches ALL namespaces"
+out="$(run ok RolloutManager rm)"
+expect_contains "no namespace: namespaceScoped not checked"        "$out" "namespaceScoped: not checked (no namespace given)"
+expect_missing  "  ...and no default claimed"                      "$out" "watches ALL namespaces"
+
 echo
 echo "  $pass passed, $fail failed"
 [[ "$fail" -eq 0 ]] || exit 1
 # A suite that silently runs zero assertions passes. Guard against that too.
-[[ "$pass" -ge 30 ]] || { echo "  only $pass assertions ran — expected >= 25" >&2; exit 1; }
+[[ "$pass" -ge 75 ]] || { echo "  only $pass assertions ran — expected >= 75" >&2; exit 1; }
 echo "  blast-radius.sh behaves as specified"
