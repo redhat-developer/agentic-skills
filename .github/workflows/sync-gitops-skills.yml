@@ -46,8 +46,23 @@ jobs:
 
           git checkout -b "$BRANCH"
 
+          # Preserve any files in the target that are not part of the sync source
+          # (e.g. OWNERS, OWNERS_ALIASES added by the downstream maintainers).
+          PRESERVED=()
+          for f in OWNERS OWNERS_ALIASES; do
+            if [ -f "gitops/$f" ]; then
+              cp "gitops/$f" "/tmp/$f.bak"
+              PRESERVED+=("$f")
+            fi
+          done
+
           rm -rf gitops/
           cp -r "$GITHUB_WORKSPACE/skills/gitops" gitops/
+
+          # Restore preserved files, overwriting anything the source brought in.
+          for f in "${PRESERVED[@]}"; do
+            cp "/tmp/$f.bak" "gitops/$f"
+          done
 
           git add gitops/
 
