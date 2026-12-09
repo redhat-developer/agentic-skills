@@ -7,23 +7,26 @@ All notable changes to this project will be documented in this file.
 ### Fixed — `blast-radius.sh` still discarded three failed lookups
 
 Three reads bypassed `try_get` with `2>/dev/null`, so a failure rendered as a normal
-answer instead of UNKNOWN. All three now flag UNKNOWN and the run exits 4 with the
-"lookups FAILED" footer.
+answer instead of UNKNOWN. A failed read now flags UNKNOWN and the run exits 4 with the
+"lookups FAILED" footer. No command in the script discards its errors any more.
 
 - **ArgoCD owner.** A failed `ownerReferences` read made the "Owned by … manual edits
   may be reconciled away" warning silently disappear — the one line saying the change
   will not stick. It now prints `Owner: UNKNOWN`. An object with no ownerReference is
   still normal and prints nothing.
 - **Application sync status.** A failed read printed `sync status: <none>` and then
-  "probably never deployed", a conclusion drawn from no data. That verdict now only
-  prints when the status was actually read and is not `Synced`.
+  "probably never deployed", a conclusion drawn from no data. It now prints
+  `sync status: UNKNOWN` and no verdict. Sync status is read only for an Application
+  with no recorded resources, the one case that uses it, so a failed sync read can no
+  longer hide the resource count or delete verdict of an Application that has resources.
 - **RolloutManager `namespaceScoped`.** A failed read showed the default, "controller
   watches ALL namespaces", as fact. It now shows UNKNOWN. Without a namespace argument
-  the read keeps its previous best-effort behaviour, since nothing has confirmed the
-  object exists.
+  nothing confirms the object exists, so the field is no longer read at all: the output
+  says `not checked (no namespace given)` and claims no default.
 
-16 new test assertions (one negative test per lookup, plus a no-ownerReference control
-that must not raise a false alarm); 10 of them fail against the previous script.
+22 new test assertions — a negative test per lookup, plus controls that must not raise
+a false alarm (no ownerReference; an Application with resources whose sync read would
+fail); 12 of them fail against the previous script.
 
 ### Added — tests and an eval for the guards and fixes that had none
 

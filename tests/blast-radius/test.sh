@@ -206,10 +206,17 @@ expect_rc       "  ...and exits 0" "$(FAKE_NO_OWNER=1 rc_of ok ArgoCD openshift-
 # never-synced is the Application whose zero resources would otherwise trigger
 # the "never deployed" verdict, so it is the one where a failed sync read lied.
 out="$(run rbac-sync Application never-synced openshift-gitops)"
-expect_missing  "failed sync-status read: no 'never deployed'"     "$out" "never deployed"
+expect_contains "zero resources + failed sync read: UNKNOWN"       "$out" "sync status: UNKNOWN (the lookup failed above)"
+expect_missing  "  ...no 'never deployed'"                         "$out" "never deployed"
 expect_missing  "  ...and no '<none>' presented as a status"       "$out" "sync status: <none>"
-expect_contains "  ...reported as UNKNOWN instead"                 "$out" "UNKNOWN"
 expect_rc       "  ...and exits 4" "$(rc_of rbac-sync Application never-synced openshift-gitops)" 4
+# Sync status is only needed when there are no resources. With resources it is not
+# read at all, so a read that WOULD fail cannot hide the count or the delete verdict.
+out="$(run rbac-sync Application web openshift-gitops)"
+expect_contains "resources present: count shown despite failing sync read" "$out" "Managed resources: 2"
+expect_contains "  ...and the delete verdict"                      "$out" "orphans the 2 resource(s)"
+expect_missing  "  ...nothing UNKNOWN (sync is not read)"          "$out" "UNKNOWN"
+expect_rc       "  ...and exits 0" "$(rc_of rbac-sync Application web openshift-gitops)" 0
 
 out="$(run rbac-scoped RolloutManager rm openshift-gitops)"
 expect_missing  "failed namespaceScoped read: default not shown"   "$out" "watches ALL namespaces"
@@ -217,6 +224,9 @@ expect_contains "  ...reported as UNKNOWN instead"                 "$out" "names
 expect_rc       "  ...and exits 4" "$(rc_of rbac-scoped RolloutManager rm openshift-gitops)" 4
 out="$(run ok RolloutManager rm openshift-gitops)"
 expect_contains "readable unset namespaceScoped still shows the default" "$out" "watches ALL namespaces"
+out="$(run ok RolloutManager rm)"
+expect_contains "no namespace: namespaceScoped not checked"        "$out" "namespaceScoped: not checked (no namespace given)"
+expect_missing  "  ...and no default claimed"                      "$out" "watches ALL namespaces"
 
 echo
 echo "  $pass passed, $fail failed"

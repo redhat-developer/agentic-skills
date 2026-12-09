@@ -290,11 +290,6 @@ case "$KIND" in
     cnt=$(printf '%s\n' "$res" | grep -c . || true)
     fin=$(try_get "finalizers of $NAME" get "$APPS" "$NAME" -n "$NS" -o jsonpath='{.metadata.finalizers[*]}')
     prune=$(try_get "sync policy of $NAME" get "$APPS" "$NAME" -n "$NS" -o jsonpath='{.spec.syncPolicy.automated.prune}')
-    # Through try_get like the reads above: a failed read used to print "sync status:
-    # <none>" and then "probably never deployed" — a conclusion drawn from no data.
-    # Now it flags UNKNOWN, and the branch below that prints the verdict only runs
-    # when every read, this one included, succeeded.
-    sync=$(try_get "sync status of $NAME" get "$APPS" "$NAME" -n "$NS" -o jsonpath='{.status.sync.status}')
     if unknown_seen; then
       # Never print a count or a delete verdict built on a failed read.
       echo "  Managed resources: UNKNOWN (a lookup failed above)"
@@ -304,11 +299,20 @@ case "$KIND" in
         # status.resources is empty both when an Application manages nothing and when
         # it has NEVER SYNCED — most often because comparison failed. Those are very
         # different impacts and the raw count cannot tell them apart.
+        #
+        # Sync status is read only here, where it is used: an Application with resources
+        # does not need it, so a failure to read it cannot hide that count or the delete
+        # verdict. Through try_get: a failed read used to print "sync status: <none>" and
+        # then "probably never deployed" — a conclusion drawn from no data.
         echo "  Managed resources: 0"
-        echo "  sync status: ${sync:-<none>}"
-        if [[ "$sync" != "Synced" ]]; then
-          echo "  This Application has no resources recorded AND is not Synced, so the zero"
-          echo "  above probably means it never deployed — not that deleting it is harmless."
+        if sync=$(try_get "sync status of $NAME" get "$APPS" "$NAME" -n "$NS" -o jsonpath='{.status.sync.status}'); then
+          echo "  sync status: ${sync:-<none>}"
+          if [[ "$sync" != "Synced" ]]; then
+            echo "  This Application has no resources recorded AND is not Synced, so the zero"
+            echo "  above probably means it never deployed — not that deleting it is harmless."
+          fi
+        else
+          echo "  sync status: UNKNOWN (the lookup failed above)"
         fi
       else
         echo "  Managed resources: $cnt"
@@ -344,8 +348,8 @@ case "$KIND" in
     unknown_seen && cnt="UNKNOWN (the lookup failed above)"
     # With a namespace the object was just confirmed to exist, so a failed read is a
     # real failure: flag UNKNOWN rather than print the default, which used to present
-    # "watches ALL namespaces" as fact. Without a namespace nothing confirmed the
-    # object exists, so the read keeps its previous best-effort behaviour.
+    # "watches ALL namespaces" as fact. Without a namespace nothing confirmed the object
+    # exists, so it is not read at all — and no default is claimed in its place.
     if [[ -n "$NS" ]]; then
       if scoped=$(try_get "namespaceScoped of RolloutManager $NAME" get rolloutmanagers.argoproj.io "$NAME" -n "$NS" \
                     -o jsonpath='{.spec.namespaceScoped}'); then
@@ -354,8 +358,7 @@ case "$KIND" in
         scoped_line="UNKNOWN (the lookup failed above)"
       fi
     else
-      scoped=$($KCTL get rolloutmanager "$NAME" -o jsonpath='{.spec.namespaceScoped}' 2>/dev/null)
-      scoped_line="${scoped:-false (default) — controller watches ALL namespaces}"
+      scoped_line="not checked (no namespace given)"
     fi
     echo "  Rollouts on the cluster: $cnt"
     echo "  namespaceScoped: $scoped_line"
