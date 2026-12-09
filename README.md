@@ -520,12 +520,25 @@ See [AGENTS.md](AGENTS.md) for the repo layout, skill conventions, and eval runn
 
 ## Support
 
-**This is a community project. It is not a Red Hat product and carries no Red Hat
-support.** There is no SLA, no guaranteed response, and no entitlement attached to it.
+**These skills are a Technology Preview.** Fixes are made with reasonable effort and
+targeted for General Availability, but they are not intended for production use and
+you use them at your own risk. Technology Preview carries no production SLA.
+
+**Support is community-based, through GitHub issues.** There is no Red Hat support case
+channel for these skills.
 
 - Questions, bugs and feature requests: open a [GitHub issue](../../issues).
+- Security vulnerabilities: report them to Red Hat Product Security as described in
+  [SECURITY.md](SECURITY.md), not in a public issue.
 - Contributions are welcome — see [docs/adding-a-skill.md](docs/adding-a-skill.md).
-- Fixes land on a best-effort basis, by whoever has time.
+
+**What is in scope:** installing and removing the skills as documented, the integrity of
+the packaged files, the factual accuracy of skill content and of documented command
+behavior, and security defects in the skills or their scripts.
+
+**What is not:** the behavior of the agent or IDE you run them in (Claude Code, Cursor
+and others), and the model's reasoning, tool choices or answer quality beyond a
+documented command's output. Results can differ across models and providers.
 
 Using these skills does **not** affect the support status of your OpenShift or OpenShift
 GitOps subscription. They generate manifests and run read-only commands against your

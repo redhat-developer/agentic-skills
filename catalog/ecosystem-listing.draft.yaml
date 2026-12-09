@@ -1,0 +1,99 @@
+# DRAFT — Red Hat Ecosystem Catalog listing for the OpenShift GitOps agent plugin.
+#
+# Field names follow "Agent Plugins: extra rules for Red Hat Ecosystem Catalog"
+# (Brett Williams, 2026-10-06). The catalog currently takes listings as a JSON handoff,
+# moving to catalog-info.yaml once automated publishing is live; the exact JSON shape is
+# defined in ai-asset-publishing-requirements.md, which we have not seen. Convert this
+# file to whatever shape the catalog team asks for — the values are the reviewable part.
+#
+# Items marked TODO need a decision or an asset we do not have yet.
+
+# --- Identity ---------------------------------------------------------------
+catalogId: openshift-gitops            # stable listing id; matches the Compass plugin name
+catalogUrlId: agent-plugin-for-red-hat-openshift-gitops   # FROZEN once published (changing it needs a redirect); <=64 chars
+name: Agent plugin for Red Hat OpenShift GitOps           # OPLBRAND-211 pattern; full Official Product List name
+kind: AgenticPlugin
+path: skills/gitops                    # TODO confirm with AI5 — the plugin root is the repo root, skills live here
+repository: https://github.com/redhat-developer/agentic-skills
+repositoryRef: v0.2.0                  # release tag to be cut after this lands
+
+# --- Listing content --------------------------------------------------------
+shortDescription: >-
+  Agent skills for Red Hat OpenShift GitOps: generate Argo CD and Argo Rollouts manifests,
+  audit GitOps repositories, debug live Applications and Rollouts, and tune performance at
+  scale.
+provider: Red Hat
+logo: TODO                             # official Red Hat logo — URL of the approved asset from the brand portal / catalog CDN; do not alter or AI-generate
+supportLevel: Technology Preview
+supportUrl: https://github.com/redhat-developer/agentic-skills/issues   # community support via GitHub issues (marketplace-only channel)
+supportOwner: TODO                     # internal listing ops contact (email or Rover), NOT shown to customers
+license: MIT
+legalResources:
+  - title: License (MIT)
+    url: https://github.com/redhat-developer/agentic-skills/blob/main/LICENSE
+  - title: Red Hat Privacy Statement
+    url: https://www.redhat.com/en/about/privacy-policy     # TODO confirm this is the right privacy policy for a skills listing
+categories:
+  - Cluster management
+  - Operations
+personas:
+  - Platform engineer
+  - Site reliability engineer
+  - Cluster administrator
+summary: |
+  Four agent skills for Red Hat OpenShift GitOps — Argo CD and Argo Rollouts as shipped and
+  supported by the OpenShift GitOps operator, including its operator-managed resources.
+
+  - **argo-knowledge** — answers questions and generates manifests: Applications,
+    ApplicationSets, AppProjects, Rollouts, and the operator's own resources.
+  - **argo-repo-audit** — reviews a GitOps repository for security and best-practice
+    issues and produces a prioritized report. Reports where credentials appear, never
+    their values.
+  - **argo-cluster-debug** — diagnoses failing, stuck, or degraded Applications and
+    Rollouts on a live cluster, and ranks the possible fixes.
+  - **argo-performance-tuning** — maps slowness, memory pressure, and timeouts at scale to
+    the specific setting that fixes them.
+
+  Auditing and diagnosis only read. The few runtime actions the skills can take — such as
+  promoting, aborting, or retrying an Argo Rollout — are shown in full, previewed against
+  the cluster, and run only after you confirm. Each skill is measured
+  against an unaided baseline on the same prompts, with published results.
+
+  Argo Workflows and Argo Events are out of scope.
+resources:
+  - title: Source repository and usage guide
+    description: Install options, example prompts, and the safety model.
+    url: https://github.com/redhat-developer/agentic-skills
+  - title: Benchmarks
+    description: With-skill versus baseline results for every skill, and how they were measured.
+    url: https://github.com/redhat-developer/agentic-skills/blob/main/benchmarks/README.md
+  - title: Red Hat OpenShift GitOps documentation
+    description: Product documentation for the operator these skills target.
+    url: https://docs.redhat.com/en/documentation/red_hat_openshift_gitops
+
+# --- Install copy -----------------------------------------------------------
+installationModes:
+  forAgents: |
+    Claude Code:
+        /plugin marketplace add redhat-developer/agentic-skills
+        /plugin install openshift-gitops@openshift
+    Codex, Cursor, Cline, and other agents:
+        npx skills add redhat-developer/agentic-skills
+  forHumans: |
+    Then describe what you need, for example "Audit this repo for GitOps best practices" or
+    "Why is my Application stuck OutOfSync?". The matching skill activates on its own.
+    kubectl or oc is required; argocd, kustomize, kubeconform, and yq add capability.
+deployAndUseNote: >-
+  Technology Preview: fixes are made with reasonable effort and targeted for General
+  Availability; not intended for production use. Covered: installing and removing the
+  skills as documented, packaging integrity, the factual accuracy of skill content and of
+  documented command behavior, and security defects. Not covered: the behavior of the
+  agent or IDE you run them in, or the model's reasoning, tool choices, and answer quality.
+
+# --- Publish eligibility ----------------------------------------------------
+distribution: external
+published: false                       # set by the publisher after customer-readiness review
+
+# Support channel — decided: community support through GitHub issues (the catalog's
+# "marketplace-only" channel). There is no Red Hat Customer Portal case channel for these
+# skills; SECURITY.md routes vulnerabilities to Red Hat Product Security as required.

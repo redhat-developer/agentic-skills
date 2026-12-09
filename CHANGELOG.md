@@ -24,7 +24,8 @@ All notable changes to this project will be documented in this file.
 - **Plugin manifest versions must agree.** `check-skill-registration.sh` now collects every
   `version` in `.claude-plugin/` and `.codex-plugin/` manifests, at any depth, and fails if
   they differ. They had drifted to `0.1.0` and `0.0.1`; `.codex-plugin/plugin.json` is
-  aligned to `0.1.0`, the version of the latest tag (`v0.1.0`). Three regression cases in
+  aligned to `0.1.0` (the `v0.1.0` tag), then both move to `0.2.0` with the catalog prep
+  below. Three regression cases in
   `tests/registration/test-manifest-checks.sh`.
 
 ### Fixed — `check-skill-registration.sh` runs on macOS, and no longer fails at random
@@ -89,6 +90,19 @@ Every one failed in the dangerous direction: a smaller or "safe" impact stated a
   reference called `<repo-root>/scripts/scan-credentials.sh` and its SKILL.md a bare
   `scripts/scan-credentials.sh`, which resolves inside the repo being audited. Both now
   call `bash <skill-dir>/scripts/scan-credentials.sh`.
+
+### Changed — Technology Preview, and preparation for the Red Hat Ecosystem Catalog
+
+- **Support level is now Technology Preview, with community support through GitHub
+  issues** and no Red Hat support case channel. The README support section adopts the
+  catalog's Technology Preview definition and the in-scope / out-of-scope support language
+  the catalog requires.
+- **Security reports go to Red Hat Product Security** (`secalert@redhat.com`) under Red
+  Hat Coordinated Vulnerability Disclosure, as the catalog requires for marketplace
+  listings. `SECURITY.md` previously said to email unnamed maintainers.
+- **Draft catalog listing** in `catalog/ecosystem-listing.draft.yaml`, with open items
+  marked TODO (logo, listing ops contact, support channel, pinned release).
+- **Plugin manifests aligned on version 0.2.0** — they disagreed (`0.1.0` and `0.0.1`).
 
 ### Changed — the Argo skill set is reorganised around one principle
 
