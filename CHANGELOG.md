@@ -4,6 +4,33 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed — `blast-radius.sh` under-reported impact in eight ways
+
+Every one failed in the dangerous direction: a smaller or "safe" impact stated as fact.
+
+- **Application delete impact came from the wrong field.** It was decided by
+  `automated.prune`; what a delete does is decided by the
+  `resources-finalizer.argocd.argoproj.io` finalizer. With the finalizer set and prune
+  unset (common for app-of-apps children) it said the delete "orphans" the resources —
+  the delete removes every workload. It now reads the finalizer, and notes that
+  `argocd app delete` cascades by default.
+- **Wildcard `sourceNamespaces` were miscounted.** An unquoted loop glob-expanded
+  `team-*` against the current directory and used the raw glob as a regex. Globs and
+  `/regex/` entries are now matched properly, for ArgoCD and AppProject.
+- **stderr was counted as data.** "No resources found" made a cluster with zero
+  Rollouts report one; warnings and throttling lines inflated counts.
+- **Failed reads printed numbers.** Application, RolloutManager and ConfigMap printed a
+  count (and Application a delete verdict) after a failed lookup; the ArgoCD case
+  swallowed its `sourceNamespaces` and ApplicationSet reads. All now print UNKNOWN.
+- **AppProject missed apps-in-any-namespace members**, labelling them "probably a
+  DIFFERENT AppProject".
+- **ApplicationSet merged same-named sets on other instances.**
+- **A Forbidden error containing "not found"** (RBAC on a deleted ClusterRole) was read
+  as "object absent" with exit 0.
+- **The CRDs' own short names** (`appset`, `appproj`, `apps`) hit "No fan-out rule".
+
+30 new test assertions; 27 of them fail against the previous script.
+
 ### Fixed — the write-safety protocol and blast-radius check now ship with each skill
 
 - **Skills no longer reference files outside their own directory**, and CI now enforces
