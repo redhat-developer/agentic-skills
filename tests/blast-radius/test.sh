@@ -29,10 +29,10 @@ ok()   { pass=$((pass+1)); printf '  \033[32mPASS\033[0m %s\n' "$1"; }
 bad()  { fail=$((fail+1)); printf '  \033[31mFAIL\033[0m %s\n       %s\n' "$1" "$2"; }
 
 expect_contains() { # <desc> <haystack> <needle>
-  if printf '%s' "$2" | grep -qF -- "$3"; then ok "$1"; else bad "$1" "expected to contain: $3"; fi
+  if grep -qF -- "$3" <<<"$2"; then ok "$1"; else bad "$1" "expected to contain: $3"; fi
 }
 expect_missing() {
-  if printf '%s' "$2" | grep -qF -- "$3"; then bad "$1" "should NOT contain: $3"; else ok "$1"; fi
+  if grep -qF -- "$3" <<<"$2"; then bad "$1" "should NOT contain: $3"; else ok "$1"; fi
 }
 expect_rc() {
   if [[ "$2" == "$3" ]]; then ok "$1"; else bad "$1" "expected exit $3, got $2"; fi

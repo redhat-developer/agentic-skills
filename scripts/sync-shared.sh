@@ -86,7 +86,7 @@ if [ "$mode" = "--check" ]; then
   for base in $(printf '%s\n' "$MAP" | awk -F'|' 'NF==2 {n=split($1,p,"/"); print p[n]}' | sort -u); do
     while IFS= read -r found; do
       [ -z "$found" ] && continue
-      if ! printf '%s' "$dests" | grep -qxF "$found"; then
+      if ! grep -qxF "$found" <<<"$dests"; then
         echo "UNTRACKED  $found  (named like a shared file but not in scripts/sync-shared.sh)"; drift=1
       fi
     done <<LIST

@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed — shellcheck SC2337 across the repo's scripts
+
+Under `set -o pipefail`, `printf … | grep -q` (or `echo … |`) can fail the pipeline when
+`grep` exits on its first match before the writer finishes — the race that made
+`check-skill-registration.sh` report registered targets as missing at random. All 11
+remaining occurrences become `grep -q … <<<"$var"`, in `check-skill-registration.sh`,
+`sync-shared.sh`, `argo-repo-audit`'s `scan-credentials.sh` and `validate.sh`, and the
+`blast-radius` and `shared-sync` test helpers. `blast-radius.sh` is fixed separately
+(#67). No behaviour change: every suite passes, and `scan-credentials.sh` and
+`validate.sh` produce the same output as before on all five audit fixtures.
+
 ### Fixed — `blast-radius.sh` still discarded three failed lookups
 
 Three reads bypassed `try_get` with `2>/dev/null`, so a failure rendered as a normal

@@ -32,7 +32,7 @@ expect() {
   if [[ "$want" == nonzero && $rc -ne 0 ]] || [[ "$want" == "$rc" ]]; then ok "$desc"
   else bad "$desc (rc=$rc, want $want)"; printf '%s\n' "$OUT" | sed 's/^/        /' | head -8; fi
 }
-has() { if printf '%s' "$OUT" | grep -qF -- "$2"; then ok "$1"; else bad "$1 (no '$2' in output)"; fi; }
+has() { if grep -qF -- "$2" <<<"$OUT"; then ok "$1"; else bad "$1 (no '$2' in output)"; fi; }
 reset() { G checkout -q -- . && G clean -qfd; }
 
 SYNC="bash scripts/sync-shared.sh"
