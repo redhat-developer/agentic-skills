@@ -145,7 +145,7 @@ of controller OOM or wedging by itself. Read its nested cause. See
 
 If current controller failure explains the affected shard/instances, report that
 scope without dropping independently observed workload faults. Historical restarts
-alone do not prove an ongoing outage. `../../argo-performance-tuning/SKILL.md`
+alone do not prove an ongoing outage. The `argo-performance-tuning` skill
 covers controller sizing.
 
 ## 6. Report

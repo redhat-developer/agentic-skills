@@ -70,6 +70,15 @@ jobs:
       - name: blast-radius behaviour (incl. the silent-zero failure paths)
         run: bash tests/blast-radius/test.sh
 
+      - name: Skill copies of shared files match shared/
+        run: bash scripts/sync-shared.sh --check
+
+      - name: Skills are self-contained (no paths outside the skill directory)
+        run: python3 scripts/check-skill-self-contained.py
+
+      - name: Shared-file and self-contained guards fail when they should
+        run: bash tests/shared-sync/test.sh
+
       - name: Validate eval expectations against CRD schemas
         run: bash scripts/check-eval-expectations.sh
 

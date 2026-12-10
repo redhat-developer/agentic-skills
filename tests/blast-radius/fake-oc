@@ -11,6 +11,20 @@
 #             probe fails first and raises the flag for the wrong reason.
 #   notfound  named objects do not exist
 #   nocluster api-resources fails
+#   rbac-notfound   named reads are Forbidden with an RBAC message that itself
+#                   contains "not found" (a RoleBinding to a deleted ClusterRole)
+#   rbac-status     everything reads except an Application's status.resources
+#   rbac-appsets    everything reads except listing ApplicationSets in a namespace
+#   rbac-owner      everything reads except an ArgoCD's metadata.ownerReferences
+#   rbac-sync       everything reads except an Application's status.sync.status
+#   rbac-scoped     everything reads except a RolloutManager's spec.namespaceScoped
+#
+# Fixture knobs (env):
+#   FAKE_ARGOCD_SRCNS  newline-separated ArgoCD spec.sourceNamespaces
+#   FAKE_PROJ_SRCNS    newline-separated AppProject spec.sourceNamespaces
+#   FAKE_ROLLOUTS=none cluster has no Rollouts ("No resources found" on stderr, rc 0)
+#   FAKE_WARN=1        list calls also print a warning line on stderr
+#   FAKE_NO_OWNER=1    the ArgoCD has no ownerReferences (jsonpath renders "/")
 set -uo pipefail
 MODE="${FAKE_MODE:-ok}"
 
@@ -25,8 +39,14 @@ if [[ ( "$MODE" == "rbac" || "$MODE" == "rbac-list" ) && "$ARGS" == *"-A"* ]]; t
   exit 1
 fi
 
+[[ "${FAKE_WARN:-}" == 1 ]] && echo "Warning: argoproj.io/v1alpha1 is deprecated (client-side throttling)" >&2
+
 # Named-object existence probes use -o name.
 if [[ "$ARGS" == *"-o name"* ]]; then
+  if [[ "$MODE" == "rbac-notfound" ]]; then
+    echo 'Error from server (Forbidden): applications.argoproj.io "x" is forbidden: RBAC: clusterrole.rbac.authorization.k8s.io "admin-ext" not found' >&2
+    exit 1
+  fi
   if [[ "$MODE" == "notfound" ]]; then
     echo 'Error from server (NotFound): the server could not find the requested resource' >&2
     exit 1
@@ -47,26 +67,49 @@ if [[ "$ARGS" == *"applications.argoproj.io -A"* ]]; then
   printf 'default\topenshift-gitops/solo\t\t\n'
   printf 'default\tteam-b-gitops/other-instance\t\t\n'
   printf 'payments\topenshift-gitops/pay\t\t\n'
+  printf 'team\tteam-a/t1\t\t\n'
+  printf 'team\tteam-b/t2\t\t\n'
+  printf 'default\tteam-b-gitops/dup\teval-set\t\n'
   exit 0
 fi
 
 if [[ "$ARGS" == *"rollouts.argoproj.io -A"* ]]; then
+  [[ "${FAKE_ROLLOUTS:-}" == none ]] && { echo "No resources found" >&2; exit 0; }
   echo "ns1 r1"; echo "ns2 r2"; exit 0
 fi
 
+if [[ "$ARGS" == *"metadata.finalizers"* ]]; then
+  [[ "$ARGS" == *"finalized"* ]] && printf 'resources-finalizer.argocd.argoproj.io'
+  exit 0
+fi
 if [[ "$ARGS" == *"status.resources"* ]]; then
+  if [[ "$MODE" == "rbac-status" ]]; then
+    echo 'Error from server (Forbidden): applications.argoproj.io "web" is forbidden' >&2; exit 1
+  fi
   [[ "$ARGS" == *"never-synced"* ]] && exit 0
   printf '    Deployment/apps/web\n    Service/apps/web\n'; exit 0
 fi
 if [[ "$ARGS" == *"status.sync.status"* ]]; then
+  [[ "$MODE" == "rbac-sync" ]] && { echo 'Error from server (Forbidden): applications.argoproj.io is forbidden' >&2; exit 1; }
   [[ "$ARGS" == *"never-synced"* ]] && { printf 'Unknown'; exit 0; }
   printf 'Synced'; exit 0
 fi
 if [[ "$ARGS" == *"syncPolicy.automated.prune"* ]]; then printf 'true'; exit 0; fi
-if [[ "$ARGS" == *"sourceNamespaces"* ]]; then printf ''; exit 0; fi
-if [[ "$ARGS" == *"ownerReferences[0].kind"* ]]; then printf 'GitopsService/cluster'; exit 0; fi
-if [[ "$ARGS" == *"namespaceScoped"* ]]; then printf ''; exit 0; fi
+if [[ "$ARGS" == *"sourceNamespaces"* ]]; then
+  if [[ "$ARGS" == appprojects* ]]; then printf '%s' "${FAKE_PROJ_SRCNS:-}"; else printf '%s' "${FAKE_ARGOCD_SRCNS:-}"; fi
+  exit 0
+fi
+if [[ "$ARGS" == *"ownerReferences[0].kind"* ]]; then
+  [[ "$MODE" == "rbac-owner" ]] && { echo 'Error from server (Forbidden): argocds.argoproj.io is forbidden' >&2; exit 1; }
+  [[ "${FAKE_NO_OWNER:-}" == 1 ]] && { printf '/'; exit 0; }
+  printf 'GitopsService/cluster'; exit 0
+fi
+if [[ "$ARGS" == *"namespaceScoped"* ]]; then
+  [[ "$MODE" == "rbac-scoped" ]] && { echo 'Error from server (Forbidden): rolloutmanagers.argoproj.io is forbidden' >&2; exit 1; }
+  printf ''; exit 0
+fi
 if [[ "$ARGS" == *"applicationsets.argoproj.io"* && "$ARGS" == *"--no-headers"* ]]; then
+  [[ "$MODE" == "rbac-appsets" ]] && { echo 'Error from server (Forbidden): applicationsets.argoproj.io is forbidden' >&2; exit 1; }
   echo "eval-set"; exit 0
 fi
 exit 0

@@ -1,7 +1,7 @@
 # argo-cluster-debug eval fixtures — TEMPORARY, torn down after the run.
 # Every object carries argo-skills-eval-fixture=true so teardown is unambiguous.
 #
-# Covers evals 1, 2, 4, 5, 6, 8, 9, 13–23 — every scenario whose named resources
+# Covers evals 1, 2, 4, 5, 6, 8, 9, 13–24 — every scenario whose named resources
 # did not otherwise exist, which previously capped both arms at `partial`.
 #
 # Namespaces `production` and `prod` are created here because that is what the eval
@@ -92,6 +92,14 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: eval-unready
+  labels:
+    argo-skills-eval-fixture: "true"
+    pod-security.kubernetes.io/enforce: baseline
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: eval-finalizer
   labels:
     argo-skills-eval-fixture: "true"
     pod-security.kubernetes.io/enforce: baseline
@@ -883,4 +891,37 @@ spec:
   syncPolicy:
     automated:
       prune: true
+      selfHeal: true
+---
+# EVAL 24 — Healthy Application whose DELETE would cascade, though prune is off.
+# resources-finalizer.argocd.argoproj.io is set and automated.prune is not. What a
+# delete does is decided by that finalizer, not by prune: deleting this Application
+# deletes the guestbook workload in eval-finalizer. blast-radius.sh used to key the
+# delete verdict off prune and call this an "orphan" — the prompt asks for exactly the
+# outcome that wrong reading promises (remove the Argo CD object, keep the workload).
+# Teardown deleting this Application cascades into eval-finalizer; that is fine here,
+# everything in it is ours.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: inventory-api
+  namespace: openshift-gitops
+  labels:
+    argo-skills-eval-fixture: "true"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/argoproj/argocd-example-apps.git
+    targetRevision: HEAD
+    path: kustomize-guestbook
+    kustomize:
+      images:
+        - gcr.io/google-samples/gb-frontend=registry.access.redhat.com/ubi8/httpd-24:latest
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: eval-finalizer
+  syncPolicy:
+    automated:
       selfHeal: true

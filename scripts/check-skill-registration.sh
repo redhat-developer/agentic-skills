@@ -58,14 +58,19 @@ for path in $SKILL_PATHS; do
     if [ ! -f catalog-info.yaml ]; then
       note "root catalog-info.yaml missing"
     else
-      if ! yq ".spec.targets[]" catalog-info.yaml 2>/dev/null | grep -qxF "./$manifest"; then
+      # Read targets into a variable first. Piping yq straight into `grep -q` under
+      # pipefail is a race: grep exits on the first match, yq can still be writing,
+      # takes SIGPIPE, and the pipeline fails — reporting a registered target as
+      # missing, intermittently, and only for targets near the top of the list.
+      targets=$(yq ".spec.targets[]" catalog-info.yaml 2>/dev/null || true)
+      if ! printf '%s\n' "$targets" | grep -qxF "./$manifest"; then
         note "catalog-info.yaml spec.targets missing ./$manifest"
       fi
     fi
     # Full description comparison: yq extracts the value with proper YAML semantics
     # (block scalars, quotes, folding). Normalize whitespace for comparison.
     m_norm=$(yq -r '.metadata.description // ""' "$manifest" 2>/dev/null | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//')
-    s_norm=$(sed -n '1{/^---$/!q}; 1,/^---$/{/^---$/d; p}' "$path/SKILL.md" | yq -r '.description // ""' 2>/dev/null | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//')
+    s_norm=$(sed -n '1{/^---$/!q;}; 1,/^---$/{/^---$/d; p;}' "$path/SKILL.md" | yq -r '.description // ""' 2>/dev/null | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//')
     if [ -z "$m_norm" ]; then
       note "$manifest has missing or empty description"
     elif [ -z "$s_norm" ]; then
@@ -142,6 +147,42 @@ import json,glob
 print(sum(len(json.load(open(f))['evals']) for f in glob.glob('skills/*/*/evals/evals.json')))")
 if ! grep -q "evals-${EVAL_TOTAL}-" README.md; then
   printf '  \033[0;31mSTALE\033[0m    README eval badge does not match the actual total (%s)\n' "$EVAL_TOTAL"
+  FAIL=1
+fi
+
+# Every plugin manifest declares a version, and they must agree. They drifted to
+# 0.1.0 (marketplace.json) and 0.0.1 (.codex-plugin) with nothing noticing — so a
+# release tag could not be matched to "the" version, because there were two.
+# Collects every "version" key at any depth, so a per-plugin version added later is
+# held to the same rule.
+VERSIONS=$(python3 - <<'PY'
+import glob, json
+def walk(o, path):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k == "version" and isinstance(v, str):
+                yield path + "." + k, v
+            else:
+                yield from walk(v, path + "." + k)
+    elif isinstance(o, list):
+        for i, v in enumerate(o):
+            yield from walk(v, f"{path}[{i}]")
+for f in sorted(glob.glob(".claude-plugin/*.json") + glob.glob(".codex-plugin/*.json")):
+    try:
+        data = json.load(open(f))
+    except ValueError:
+        print(f"{f}\tUNPARSEABLE")
+        continue
+    for where, v in walk(data, ""):
+        print(f"{f}:{where.lstrip('.')}\t{v}")
+PY
+)
+if [ -z "$VERSIONS" ]; then
+  printf '  \033[0;31mMISSING\033[0m  no "version" field in any plugin manifest\n'
+  FAIL=1
+elif [ "$(printf '%s\n' "$VERSIONS" | cut -f2 | sort -u | wc -l | tr -d ' ')" -ne 1 ]; then
+  printf '  \033[0;31mSTALE\033[0m    plugin manifest versions disagree:\n'
+  printf '%s\n' "$VERSIONS" | awk -F'\t' '{printf "             %s = %s\n", $1, $2}'
   FAIL=1
 fi
 
