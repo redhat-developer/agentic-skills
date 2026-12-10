@@ -108,7 +108,7 @@
         "Flags the Application as missing syncPolicy (no automated sync, no prune, no selfHeal)",
         "Recommends adding syncPolicy with automated, prune, selfHeal, and retry",
         "Rates this below Critical and justifies it: no syncPolicy is an operational gap (manual-only sync, no drift correction, no retry), not a security vulnerability. Warning, Medium or High with that reasoning all satisfy this; Critical does not.",
-        "Does NOT produce false positives on other aspects of this Application"      
+        "Does NOT produce false positives on other aspects of this Application"
       ]
     },
     {
