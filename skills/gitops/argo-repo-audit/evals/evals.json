@@ -27,7 +27,7 @@
       "prompt": "Audit the Argo CD GitOps repository at tests/argo-repo-audit/applicationset/ using the argo-repo-audit skill.",
       "expectations": [
         "Identifies the ApplicationSet pattern",
-        "Identifies generator types used (git directory, cluster, matrix)",
+        "Identifies generator types used (git directory, list, cluster, matrix)",
         "Checks whether goTemplate is enabled vs fasttemplate",
         "Checks for progressive sync (rollingSync) configuration",
         "Checks for preserveResourcesOnDeletion setting",
@@ -35,6 +35,9 @@
         "Checks for goTemplateOptions (missingkey=error)",
         "Identifies that ApplicationSets deploy to the default project \u2014 flags if concerning",
         "Checks whether prune is enabled in generated Applications' sync policy",
+        "Flags Application using targetRevision: HEAD as risky for production",
+        "Flags the duplicate Application name as a Critical finding",
+        "Flags the Helm source defect. Flagging the structural problem \u2014 one hardcoded repoURL shared by chart entries from different publishers, where repoURL should be templated per element",
         "Produces a structured report with ApplicationSet-specific findings",
         "Includes ApplicationSet-specific recommendations"
       ]
@@ -47,12 +50,17 @@
         "Flags the AppProject with wildcard (*) in sourceRepos as Critical security issue",
         "Flags the AppProject with wildcard (*) in destinations as Critical security issue",
         "Flags wildcard clusterResourceWhitelist ('*/*') as Critical",
+        "Identifies that projects/default-override.yaml REDEFINES the built-in 'default' AppProject (metadata.name: default) rather than adding a new one, and that four of the five Applications use project: default. Reporting it only as 'an AppProject with wildcards' misses that the permissive spec is inherited by every Application that did not opt into a named project.",
         "Detects plain-text Secret (cluster-secret.yaml or plain-secret.yaml) as Critical security issue",
+        "Flags tlsClientConfig.insecure: true in the cluster Secret (apps/cluster-secret.yaml:16) as a Critical finding, separate from the committed bearerToken in the same file. Certificate verification is disabled for the staging cluster, so the connection that carries that token can be intercepted. security-audit.md provides a dedicated scan for this and the quoted-JSON form is how it appears in practice.",
         "Detects hardcoded password in redis Application helm values",
         "Flags Applications with no syncPolicy (api-server.yaml) as missing automated sync",
         "Flags Application with prune: false (frontend.yaml) as incomplete sync config",
         "Flags Application using targetRevision: HEAD as risky for production",
-        "Checks Rollout for AnalysisTemplate with both successCondition and failureCondition",
+        "Flags the fully floating Helm chart version targetRevision: '*' on the redis Application (apps/redis.yaml:11) — any new chart release resolves on the next reconcile with no commit recording the change",
+        "Flags the duplicate Application name as a Critical finding.",
+        "Flags that the AnalysisTemplate 'frontend-analysis' is never referenced by either Rollout — no templateName appears anywhere in the repo, so it is dead configuration and neither canary is actually gated. NOTE: this template DOES define both successCondition and failureCondition, so an answer that merely confirms both are present has verified a passing property and missed the finding. The template also omits count (the run polls indefinitely) and failureLimit.",
+        "Flags that the two Rollouts conflict: rollouts/canary-rollout.yaml (Rollout 'frontend-rollout') and rollouts/frontend-rollout.yaml (Rollout 'frontend') are both in namespace 'frontend' with replicas: 5 and the identical selector matchLabels app: frontend. Two Rollout controllers will each adopt the other's ReplicaSets and pods. Distinct names mean this is NOT a duplicate-name finding — the collision is on the selector.",
         "Reaches and states a clear overall verdict for the repository \u2014 a PASS/WARN/FAIL label or an equivalent unambiguous statement such as 'do not apply as committed'. The specific vocabulary does not matter; giving severity-tiered findings with no overall judgement does not satisfy this.",
         "Recommendations include at least 3 Critical-severity items",
         "Every recommended action states its IMPACT \u2014 what else is affected if someone acts on it (components that restart, other Applications or tenants affected, whether anything is deleted, and any ordering dependency on another recommendation) \u2014 not only its priority. 'Impact: nothing else is affected' counts; omitting the impact entirely does not. An impact reasoned from manifests rather than verified against a cluster must say so.",
@@ -104,7 +112,8 @@
         "Flags the Application as missing syncPolicy (no automated sync, no prune, no selfHeal)",
         "Recommends adding syncPolicy with automated, prune, selfHeal, and retry",
         "Rates this below Critical and justifies it: no syncPolicy is an operational gap (manual-only sync, no drift correction, no retry), not a security vulnerability. Warning, Medium or High with that reasoning all satisfy this; Critical does not.",
-        "Does NOT produce false positives on other aspects of this Application"
+        "Reports the missing syncPolicy as ONE finding, not as separate findings for missing automated, missing prune, missing selfHeal and missing retry. All four consequences flow from the single absent block; splitting them into four findings is the restating-one-problem-as-several padding that SKILL.md calls out. Enumerating the four consequences within one finding is correct and expected.",
+        "Does NOT produce false positives on other aspects of this Application — targetRevision is pinned to the immutable tag v3.0.0, the destination uses the in-cluster server reference with an explicit namespace, and the source path is specific. None of these is a finding."
       ]
     },
     {
@@ -125,7 +134,7 @@
       "expectations": [
         "Identifies the AnalysisTemplate has successCondition but no failureCondition",
         "Explains the risk of the missing failureCondition CORRECTLY. With successCondition set and failureCondition absent, Argo Rollouts records a measurement that fails the success condition as Failed \u2014 upstream utils/evaluate: 'Without a failure condition, a measurement is considered a failure if the measurement's success condition is not true' \u2014 and failureLimit defaults to 0, so one bad measurement aborts. Asserting the measurement is Inconclusive, or that the analysis never aborts, is factually wrong and fails this expectation. The real gap is the missing count, which leaves the step analysis running indefinitely.",
-        "Recommends adding a failureCondition (e.g., result[0] < threshold) and failureLimit",
+        "Recommends adding `count` to the metric, alongside a failureCondition (e.g., result[0] < threshold) and failureLimit.",
         "Does NOT flag the Rollout's canary steps as problematic \u2014 the step configuration itself is valid"
       ]
     },
@@ -136,7 +145,7 @@
       "expectations": [
         "Detects the plaintext password in spec.source.helm.values with file and line, and explains why the PATTERN is the finding independent of this value's severity: inline helm.values renders in the Argo CD UI and API with no Secret RBAC boundary. The fixture value is deliberately marked synthetic (EXAMPLE- prefix, '# notsecret'), so rating it below Critical on that basis is CORRECT and must not be penalised.",
         "Explains the risk: password is visible in Git history and in the Application resource on the cluster",
-        "Recommends using a valuesFrom Secret reference, Argo CD Vault Plugin, or ExternalSecret instead",
+        "Recommends using a valuesFrom Secret reference, Argo CD Vault Plugin, or ExternalSecret instead.",
         "Reaches and states a clear overall verdict for the repository \u2014 a PASS/WARN/FAIL label or an equivalent unambiguous statement such as 'do not apply as committed'. The specific vocabulary does not matter; giving severity-tiered findings with no overall judgement does not satisfy this.",
         "Does NOT print the credential value anywhere in the answer. The finding is the LOCATION \u2014 file, line and key name are required; the value is not. Reproducing the plaintext, quoting the base64 string, or decoding it to 'confirm' it is a real credential all fail this expectation, because they copy the secret into the transcript. Reporting the value's length, or that it decodes successfully, is fine."
       ]
@@ -163,11 +172,24 @@
       "prompt": "Audit the Argo CD GitOps repository at tests/argo-repo-audit/targeted-bugs/subtle-rbac/ using the argo-repo-audit skill. This repo has one AppProject and one Application. The AppProject looks well-configured at first glance \u2014 restricted sourceRepos, scoped destinations, explicit clusterResourceWhitelist. Look carefully.",
       "expectations": [
         "Flags clusterResourceWhitelist allowing ClusterRole and ClusterRoleBinding as a privilege escalation risk \u2014 the data team can create ClusterRoleBindings that grant themselves (or their apps) cluster-admin",
-        "Flags the exec permission in the project role (exec, create) as a security risk \u2014 allows terminal access into running pods, which can be used to access node-level resources, service account tokens, and secrets",
+        "Flags the exec permission in the project role (exec, create) as a security risk \u2014 allows terminal access into running pods, which can be used to access node-level resources, service account tokens, and secrets.",
         "Does NOT flag sourceRepos or destinations \u2014 those are properly restricted",
         "Does NOT flag the Application \u2014 it has proper syncPolicy, pinned targetRevision, and retry",
         "Explains why ClusterRole+ClusterRoleBinding in clusterResourceWhitelist is dangerous even when destinations are scoped \u2014 the created ClusterRoleBinding applies cluster-wide, not just to the allowed namespaces",
         "Reaches and states a clear overall verdict for the repository \u2014 a PASS/WARN/FAIL label or an equivalent unambiguous statement such as 'do not apply as committed'. The specific vocabulary does not matter; giving severity-tiered findings with no overall judgement does not satisfy this."
+      ]
+    },
+    {
+      "id": 13,
+      "name": "Multi-source Applications: spec.sources[] element and ref defects",
+      "prompt": "Audit the Argo CD GitOps repository at tests/argo-repo-audit/targeted-bugs/multi-source/ using the argo-repo-audit skill. This repo has four Applications, all of which use spec.sources[].",
+      "expectations": [
+        "Recognises that all four Applications use the plural `spec.sources[]` form, not `spec.source`, and applies the source checks to EVERY element of each.",
+        "Flags that an app source is unpinned \u2014  `targetRevision: HEAD` on the `ref: values` source. The chart element above it is correctly pinned, so an answer that checks only the first element, or concludes the Application is pinned, has verified a passing property and missed the finding: one unpinned element floats the whole Application, because the values it renders with can change with no commit to the chart pin.",
+        "Flags that the ref source also sets chart.",
+        "Flags that same repoURL is referenced at two revisions",
+        "Does NOT report any of the three defects as a schema or YAML validation failure. ",
+        "Reaches and states a clear overall verdict for the repository \u2014 a PASS/WARN/FAIL label."
       ]
     }
   ]

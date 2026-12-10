@@ -1,0 +1,132 @@
+# Four multi-source Applications in one file.
+# Three carry a defect in spec.sources[]; the fourth is correct and must not be flagged.
+# All four pass YAML syntax and CRD schema validation.
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: billing-prod
+  namespace: argocd
+spec:
+  project: billing
+  sources:
+    - repoURL: https://charts.acme.io
+      chart: billing
+      targetRevision: 4.2.1
+      helm:
+        valueFiles:
+          - $values/envs/production.yaml
+    - repoURL: https://github.com/acme/billing-config.git
+      targetRevision: HEAD
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: billing
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: false
+    retry:
+      limit: 3
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: reporting-prod
+  namespace: argocd
+spec:
+  project: billing
+  sources:
+    - repoURL: https://charts.acme.io
+      chart: reporting
+      targetRevision: 1.8.0
+      helm:
+        valueFiles:
+          - $shared/defaults/production.yaml
+    - repoURL: https://charts.vendor.io
+      chart: shared-values
+      targetRevision: 0.9.4
+      ref: shared
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: reporting
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 3
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: frontend-prod
+  namespace: argocd
+spec:
+  project: billing
+  sources:
+    - repoURL: https://charts.acme.io
+      chart: frontend
+      targetRevision: 3.0.0
+      helm:
+        valueFiles:
+          - $base/defaults.yaml
+          - $envs/production.yaml
+    - repoURL: https://github.com/acme/platform-config.git
+      targetRevision: main
+      ref: base
+    - repoURL: https://github.com/acme/platform-config.git
+      targetRevision: v2.7.0
+      ref: envs
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: frontend
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 3
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: search-prod
+  namespace: argocd
+spec:
+  project: billing
+  sources:
+    - repoURL: https://charts.acme.io
+      chart: search
+      targetRevision: 6.1.3
+      helm:
+        valueFiles:
+          - $values/envs/production.yaml
+    - repoURL: https://github.com/acme/search-config.git
+      targetRevision: v1.4.0
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: search
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 3
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
