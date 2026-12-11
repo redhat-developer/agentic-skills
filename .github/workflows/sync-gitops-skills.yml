@@ -1,8 +1,8 @@
 name: Sync gitops skills to openshift/agentic-skills
 
 on:
-  schedule:
-    - cron: '0 3 * * *'   # 03:00 UTC daily
+  #schedule:
+  #  - cron: '0 3 * * *'   # 03:00 UTC daily
   workflow_dispatch:
 
 permissions:
