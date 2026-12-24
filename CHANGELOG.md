@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed — smaller bundled CRD schemas
+
+Two of the 13 schemas in `argo-repo-audit` were over 1.3 MB, so repositories that commit the
+installed skill failed large-file checks such as pre-commit's `check-added-large-files`
+(500 KB by default). `make download-schemas` now drops indentation and field descriptions,
+which `kubeconform` does not use. The set shrinks from 4.4 MB to 0.87 MB and accepts and
+rejects the same manifests. Each value keeps its own line, so diffs stay readable.
+
 ### Fixed — shellcheck SC2337 across the repo's scripts
 
 Under `set -o pipefail`, `printf … | grep -q` (or `echo … |`) can fail the pipeline when
