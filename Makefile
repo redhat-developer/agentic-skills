@@ -12,6 +12,10 @@ ROLLOUTS_MANAGER_VERSION := v0.10.0
 IMAGE_UPDATER_VERSION := v1.3.1
 ROLLOUTS_VERSION := v1.8.2
 
+# Descriptions and indentation only add size: kubeconform uses neither. One value per line keeps
+# diffs readable. The !!str test keeps CRD fields named "description".
+STRIP_DESCRIPTIONS := del(.. | select(tag == "!!map") | .description | select(tag == "!!str"))
+
 .PHONY: help check-numbers baseline with-skill grade hooks hooks-uninstall scan-secrets history history-check download-schemas clean-schemas test-discover test-validate test-release test-registration test-registration-regression test-expectations test-blast-radius sync-shared test-shared-sync test-self-contained test-guards score score-json score-compare eval eval-knowledge eval-repo-audit eval-cluster-debug eval-performance-tuning
 
 # Fetch a CRD schema from an arbitrary URL, selecting the STORAGE version rather than
@@ -20,7 +24,7 @@ ROLLOUTS_VERSION := v1.8.2
 define fetch_schema_url
 	@echo "  $(2)"
 	@curl -fsSL "$(1)" \
-		| yq e -o=json '.spec.versions[] | select(.storage == true) | .schema.openAPIV3Schema' > "$(SCHEMAS_TMP)/$(2).json" \
+		| yq e -o=json '.spec.versions[] | select(.storage == true) | .schema.openAPIV3Schema | $(STRIP_DESCRIPTIONS)' | sed 's/^ *//' > "$(SCHEMAS_TMP)/$(2).json" \
 		|| { echo "ERROR: failed to fetch $(2) from $(1)"; exit 1; }
 	@test -s "$(SCHEMAS_TMP)/$(2).json" \
 		|| { echo "ERROR: $(2).json is empty — upstream path likely moved"; exit 1; }
@@ -33,7 +37,7 @@ endef
 define fetch_schema
 	@echo "  $(4)"
 	@curl -fsSL "https://raw.githubusercontent.com/argoproj/$(1)/$(2)/manifests/crds/$(3)" \
-		| yq e -o=json '.spec.versions[0].schema.openAPIV3Schema' > "$(SCHEMAS_TMP)/$(4).json" \
+		| yq e -o=json '.spec.versions[0].schema.openAPIV3Schema | $(STRIP_DESCRIPTIONS)' | sed 's/^ *//' > "$(SCHEMAS_TMP)/$(4).json" \
 		|| { echo "ERROR: failed to fetch $(3) from $(1)@$(2)"; exit 1; }
 	@test -s "$(SCHEMAS_TMP)/$(4).json" \
 		|| { echo "ERROR: $(4).json is empty — upstream path likely moved ($(3) @ $(1) $(2))"; exit 1; }
